@@ -1,12 +1,12 @@
 # Sun Escape
 
-Personal dashboard: is Winterthur in a sun drought, and where is the nearest sun reachable by train.
+Sun dashboard on MeteoSwiss open data: sunshine maps for the next 5 days, an hourly sun animation, and (optionally) the forecast for a place the visitor picks from all Swiss postal codes. The choice is stored only in the browser.
 
 ## Run
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-python3 pipeline/reduce_forecast.py          # ~1 s  -> site/data/spots.json (~10 KB)
+python3 pipeline/reduce_forecast.py          # ~2 s  -> site/data/places.json (190 KB) + sun/NN.json (83 files, 1.9 MB)
 .venv/bin/python pipeline/sun_map.py         # ~10 s -> site/data/sunmap-*.png + sunmap.json
 .venv/bin/python pipeline/sun_frames.py      # ~30 s, ~60 MB downloads -> site/data/sunh-*.png (~55 frames, ~1.2 MB) + sunframes.json
 python3 -m http.server 8766 -d site          # open http://localhost:8766
@@ -16,12 +16,10 @@ python3 -m http.server 8766 -d site          # open http://localhost:8766
 
 | File | What |
 |---|---|
-| `config/spots.json` | 6 curated winter-sun spots (Uetliberg, Bad Ragaz, Chur, Bellinzona, Lugano, Pilatus; why: `docs/winter-sun-spots.md`): coords, MeteoSwiss `point_id` + `point_type_id`, hand-entered travel time, changes, longest seated stretch, last ride down |
-| `pipeline/match_points.py` | review table: nearest MeteoSwiss forecast points per spot (all 15 matched within 0.8 km / 66 m) |
-| `pipeline/reduce_forecast.py` | streams the newest ~30 MB `sre000h0` CSV, keeps the configured points |
+| `pipeline/reduce_forecast.py` | streams the newest ~30 MB `sre000h0` CSV, keeps all 4,071 postal-code points, splits them by the first two postal-code digits so the page loads one ≤70 KB file for the chosen place |
 | `pipeline/sun_map.py` | `DURSUN` control run → PNG per day, stitched from a chain of runs: ICON-CH1 (1 km, today + tomorrow), then ICON-CH2 (2 km, up to ~day 5) |
 | `pipeline/sun_frames.py` | `DURSUN` per daylight hour (difference of consecutive steps, freshest run per hour) → one PNG per hour for the animation, 5 days |
-| `site/index.html` | dashboard: banner, 5 day maps in a row (spots coloured by forecast, ring = nearest sun after a 09:30 departure), hourly sun animation (play / step, timeline coloured by how many spots have sun), 9-day strip for Winterthur; reads `data/*.json` |
+| `site/index.html` | dashboard: place picker on first visit (any postal code, or "no location"), banner + 9-day strip for the chosen place, 5 day maps, hourly sun animation; reads `data/*.json` |
 
 ## Findings (verified 2026-11-10)
 

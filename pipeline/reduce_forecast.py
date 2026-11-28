@@ -1,16 +1,25 @@
-"""Reduce the latest MeteoSwiss local forecast (sunshine, ~30 MB, all ~5800 points)
-to a small spots.json for Winterthur and the curated spots.
+"""Hourly sunshine forecast for every Swiss postal-code point, split for on-demand loading.
 
-Source: MeteoSwiss OGD local forecasting, param sre000h0 (sunshine duration, hourly total, minutes, UTC).
-Usage: python3 pipeline/reduce_forecast.py [--out site/data/spots.json]
+Source: MeteoSwiss OGD local forecasting, param sre000h0 (sunshine minutes per hour, UTC), ~30 MB per run,
+all ~5800 points. Kept: point_type_id 2 = postal-code centres (4071 points, 3194 postal codes).
+point_id alone is NOT unique (89 ids repeat across point types), so rows are filtered on (id, type).
+
+Output (site/data/):
+  places.json        run, first timestamp, hours, and [point_id, postal_code, name, lat, lon, alt] per place
+  sun/<NN>.json      {run_utc, start_utc, sun: {point_id: [minutes per hour]}} for postal codes starting with NN (~85 files)
+Value at timestamp t = sunshine minutes in the hour ending at t (UTC); checked on summit sunrise/sunset 2026-11-14.
+
+Usage: python3 pipeline/reduce_forecast.py
 """
-import argparse, csv, io, json, pathlib, sys, time, urllib.request
+import csv, io, json, pathlib, shutil, sys, time, urllib.request
 from collections import defaultdict
-from datetime import datetime, timezone
 
 STAC = "https://data.geo.admin.ch/api/stac/v1/collections/ch.meteoschweiz.ogd-local-forecasting"
+META_URL = "https://data.geo.admin.ch/ch.meteoschweiz.ogd-local-forecasting/ogd-local-forecasting_meta_point.csv"
 PARAM = "sre000h0"
+PTYPE = "2"
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+OUT = ROOT / "site/data"
 
 
 def get_json(url):
@@ -29,57 +38,66 @@ def latest_asset():
     sys.exit("no sunshine file found in the latest items")
 
 
+def places():
+    with urllib.request.urlopen(META_URL, timeout=60) as r:
+        rows = csv.DictReader(io.StringIO(r.read().decode("latin-1")), delimiter=";")
+        return {p["point_id"]: [int(p["point_id"]), p["postal_code"], p["point_name"],
+                                round(float(p["point_coordinates_wgs84_lat"]), 4),
+                                round(float(p["point_coordinates_wgs84_lon"]), 4),
+                                round(float(p["point_height_masl"]))]
+                for p in rows if p["point_type_id"] == PTYPE}
+
+
 def stream_rows(url, wanted):
-    """Stream the CSV line by line, keep only wanted point ids. Never holds the whole file."""
+    """Stream the CSV line by line, keep the wanted point type. Never holds the whole file."""
     out = defaultdict(list)
     with urllib.request.urlopen(url, timeout=300) as r:
         reader = csv.reader(io.TextIOWrapper(r, encoding="latin-1", newline=""), delimiter=";")
         header = next(reader)
         assert header[:3] == ["point_id", "point_type_id", "Date"] and header[3] == PARAM, header
         for pid, ptype, date, val in reader:
-            if (pid, ptype) in wanted:
-                out[(pid, ptype)].append((date, int(val) if val else None))
+            if ptype == PTYPE and pid in wanted:
+                out[pid].append((date, int(val) if val else None))
     return out
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=str(ROOT / "site/data/spots.json"))
-    args = ap.parse_args()
-
-    cfg = json.loads((ROOT / "config/spots.json").read_text())
-    places = [cfg["home"], *cfg["spots"]]
-    # point_id alone is NOT unique (89 ids repeat across point types) -> key on (id, type)
-    wanted = {(str(p["point_id"]), str(p["point_type_id"])) for p in places}
-
-    name, url = latest_asset()
     t0 = time.time()
-    rows = stream_rows(url, wanted)
-    missing = wanted - rows.keys()
-    if missing:
-        sys.exit(f"point ids not in forecast file: {sorted(missing)}")
-
-    def series(p):
-        r = sorted(rows[(str(p["point_id"]), str(p["point_type_id"]))])
+    meta = places()
+    name, url = latest_asset()
+    rows = stream_rows(url, meta.keys())
+    missing = meta.keys() - rows.keys()
+    if len(missing) > len(meta) * 0.02:
+        sys.exit(f"{len(missing)} of {len(meta)} postal-code points missing from {name}")
+    starts, series = set(), {}
+    for pid, r in rows.items():
+        r.sort()
         dates = [d for d, _ in r]
-        assert len(dates) == len(set(dates)), f"duplicate timestamps for {p['name']}"
-        return {"start_utc": r[0][0], "sun_min": [v for _, v in r]}
+        assert len(dates) == len(set(dates)), f"duplicate timestamps for point {pid}"
+        starts.add((dates[0], len(dates)))
+        series[pid] = [v for _, v in r]
+    assert len(starts) == 1, f"points differ in start/length: {sorted(starts)[:5]}"
+    start, hours = starts.pop()
 
-    run = name.split(".")[2]  # e.g. 202611101700
-    doc = {
-        "source": "MeteoSwiss local forecast (OGD), sre000h0",
-        "run_utc": run,
-        "file": name,
-        "generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
-        "interval": "value at timestamp t = sunshine minutes in the hour ending at t (UTC); checked: summit sunrise/sunset hours on 2026-11-14",
-        "home": {**cfg["home"], **series(cfg["home"])},
-        "spots": [{**s, **series(s)} for s in cfg["spots"]],
-    }
-    out = pathlib.Path(args.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")))
-    print(f"{name}: {len(rows)} points, {len(doc['home']['sun_min'])} h each, "
-          f"{time.time() - t0:.0f} s, wrote {out} ({out.stat().st_size / 1024:.1f} KB)")
+    sun = OUT / "sun"
+    shutil.rmtree(sun, ignore_errors=True)
+    sun.mkdir(parents=True)
+    chunks = defaultdict(dict)
+    for pid, vals in series.items():
+        chunks[meta[pid][1][:2]][pid] = vals
+    run = name.split(".")[2]
+    for key, d in chunks.items():
+        (sun / f"{key}.json").write_text(json.dumps({"run_utc": run, "start_utc": start, "sun": d}, separators=(",", ":")))
+    kept = sorted((meta[p] for p in series), key=lambda p: (p[1], p[2]))
+    (OUT / "places.json").write_text(json.dumps({
+        "source": "MeteoSwiss local forecast (OGD), sre000h0, postal-code points",
+        "run_utc": run, "file": name, "start_utc": start, "hours": hours,
+        "interval": "value at timestamp t = sunshine minutes in the hour ending at t (UTC)",
+        "fields": ["point_id", "postal_code", "name", "lat", "lon", "alt"], "places": kept,
+    }, ensure_ascii=False, separators=(",", ":")))
+    size = sum(f.stat().st_size for f in sun.iterdir()) / 1024
+    print(f"{name}: {len(series)} places ({len(missing)} missing), {hours} h, {len(chunks)} chunks "
+          f"{size:.0f} KB, places.json {(OUT / 'places.json').stat().st_size / 1024:.0f} KB, {time.time() - t0:.0f} s")
 
 
 if __name__ == "__main__":
