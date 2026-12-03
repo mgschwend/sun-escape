@@ -28,8 +28,6 @@
   input[type=range]{flex:1;accent-color:#7d8790;height:28px}
   .verdict{margin-top:6px;font-size:13px}
   .verdict .sun{color:#9a6f00;font-weight:600}
-  .opts{margin-top:6px;font-size:12.5px;color:var(--ink-2);display:flex;gap:14px}
-  .opts label{display:flex;align-items:center;gap:4px;cursor:pointer}
   .note{margin-top:6px;font-size:11px;color:var(--ink-2)}
   .collapse{display:none;border:0;background:none;font:inherit;color:var(--ink-2);cursor:pointer;padding:0 2px}
   @media (max-width:600px){
@@ -49,8 +47,7 @@
   <div class="days" id="days"></div>
   <div class="row"><b id="toplbl">900 m</b><input id="top" type="range" min="300" max="2200" step="25" value="900" aria-label="Fog top in metres"></div>
   <div class="verdict" id="verdict"></div>
-  <div class="opts"><label><input type="checkbox" id="aerial"> Aerial photo</label></div>
-  <div class="note" id="note">Map © swisstopo · terrain © Mapterhorn (swissALTI3D) · fog top estimated from the MeteoSwiss local forecast.</div>
+  <div class="note" id="note">Aerial photo and map © swisstopo · terrain © Mapterhorn (swissALTI3D) · fog top estimated from the MeteoSwiss local forecast.</div>
 </div>
 <script type="module">
 import * as maplibregl from 'https://cdn.jsdelivr.net/npm/maplibre-gl@6.20.0/dist/maplibre-gl.mjs';
@@ -76,7 +73,7 @@ if (home) features.push({type: 'Feature', geometry: {type: 'Point', coordinates:
 
 const map = new maplibregl.Map({
   container: 'map',
-  style: 'https://vectortiles.geo.admin.ch/styles/ch.swisstopo.lightbasemap.vt/style.json',
+  style: 'https://vectortiles.geo.admin.ch/styles/ch.swisstopo.imagerybasemap.vt/style.json',   // SWISSIMAGE + vector overlay
   bounds: CH_BOUNDS, fitBoundsOptions: {padding: narrow() ? {top: 20, bottom: 260, left: 10, right: 10} : {top: 30, bottom: 30, left: 370, right: 30}},
   maxPitch: 80, attributionControl: {compact: true},
   canvasContextAttributes: {antialias: true},
@@ -84,11 +81,11 @@ const map = new maplibregl.Map({
 map.addControl(new maplibregl.NavigationControl({visualizePitch: true}), 'bottom-right');
 
 let top = 900;
-// overview: grey = under the fog, warm tint = above it in the sun (thin blend over 40 m at the fog top)
+// overview on the aerial photo: white haze = under the fog, faint warm tint = above it in the sun (40 m blend)
 // 3D: below the fog top is hidden by the fog sea, so no grey wash there
 const fogColor = (t, three = !!map.getTerrain()) => ['interpolate', ['linear'], ['elevation'],
-  0, three ? 'rgba(118,130,143,0)' : 'rgba(118,130,143,0.62)', t - 40, three ? 'rgba(118,130,143,0)' : 'rgba(118,130,143,0.62)',
-  t, 'rgba(255,205,70,0.22)', 9000, 'rgba(255,205,70,0.22)'];
+  0, three ? 'rgba(236,240,244,0)' : 'rgba(236,240,244,0.84)', t - 40, three ? 'rgba(236,240,244,0)' : 'rgba(236,240,244,0.84)',
+  t, 'rgba(255,205,70,0.12)', 9000, 'rgba(255,205,70,0.12)'];
 
 // fog sea for the 3D view: one flat quad at the fog-top height, soft cloud noise in the shader
 const fogSea = {
@@ -137,13 +134,11 @@ const fogSea = {
 };
 
 map.on('load', () => {
-  const firstLabel = map.getStyle().layers.find(l => l.type === 'symbol')?.id;
+  // fog tint sits right above the photo, below the vector lines and labels
+  const layers = map.getStyle().layers, photo = layers.findIndex(l => l.id === 'swissimage');
+  const aboveSwissimage = layers[photo + 1]?.id;
   map.addSource('dem', {type: 'raster-dem', url: 'https://tiles.mapterhorn.com/tilejson.json', tileSize: 512});
-  map.addSource('swissimage', {type: 'raster', tileSize: 256, maxzoom: 19, bounds: [5.7, 45.6, 10.7, 48.0],
-    tiles: ['https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg'],
-    attribution: '© swisstopo'});
-  map.addLayer({id: 'aerial', type: 'raster', source: 'swissimage', layout: {visibility: 'none'}}, firstLabel);
-  map.addLayer({id: 'fog-relief', type: 'color-relief', source: 'dem', paint: {'color-relief-color': fogColor(top)}}, firstLabel);
+  map.addLayer({id: 'fog-relief', type: 'color-relief', source: 'dem', paint: {'color-relief-color': fogColor(top)}}, aboveSwissimage);
   map.addLayer(fogSea);
   map.addSource('hills', {type: 'geojson', data: {type: 'FeatureCollection', features}});
   map.addLayer({id: 'hills-dot', type: 'circle', source: 'hills', paint: {
@@ -222,7 +217,6 @@ function view(three) {
 const ready = f => map.getSource('dem') ? f() : map.once('load', f);
 b2.onclick = () => ready(() => { view(false); setTop(top); });
 b3.onclick = () => ready(() => { view(true); setTop(top); });
-document.getElementById('aerial').onchange = e => ready(() => map.setLayoutProperty('aerial', 'visibility', e.target.checked ? 'visible' : 'none'));
 setTop(900);
 window.__map = map;
 </script>
