@@ -1,1 +1,0 @@
-{"source": "AWS Terrain Tiles (terrarium, zoom 9), resampled", "bbox": [5.9, 45.78, 10.55, 47.84], "w": 621, "h": 413, "step": [0.0075, 0.005], "encoding": "height_m = R*256 + G; B=255 inside CH", "max_m": 4639}

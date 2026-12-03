@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sun Escape · Hochnebel</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.20.0/dist/maplibre-gl.css">
+<style>
+  :root{--ink:#2b3036;--ink-2:#5c656e;--sun:#f4b400;--sun-2:#ffd75e;--fog-2:#c9cfd4;--card:rgba(245,246,247,.94)}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;color:var(--ink)}
+  #map{position:fixed;inset:0;background:#dfe3e6}
+  .ui{position:fixed;left:12px;top:12px;width:340px;max-width:calc(100vw - 24px);background:var(--card);
+      border-radius:14px;padding:12px 14px;box-shadow:0 2px 10px rgba(0,0,0,.15);backdrop-filter:blur(6px);z-index:2}
+  h1{font-size:17px;margin:0;font-weight:650;display:flex;align-items:center;gap:8px;justify-content:space-between}
+  .seg{display:inline-flex;border:1px solid var(--fog-2);border-radius:9px;overflow:hidden;background:#fff}
+  .seg button{border:0;background:none;font:inherit;font-size:12.5px;padding:4px 10px;cursor:pointer;color:var(--ink-2)}
+  .seg button.on{background:var(--ink);color:#fff}
+  .days{display:flex;gap:5px;flex-wrap:wrap;margin:10px 0}
+  .days button{border:1px solid var(--fog-2);background:#fff;border-radius:9px;padding:4px 7px;font:inherit;font-size:12px;
+               cursor:pointer;color:var(--ink);line-height:1.2;text-align:center}
+  .days button small{display:block;color:var(--ink-2);font-size:11px}
+  .days button.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+  .days button.nofog small{color:#b08400}
+  .row{display:flex;align-items:center;gap:10px}
+  .row b{font-size:20px;min-width:80px;font-variant-numeric:tabular-nums}
+  input[type=range]{flex:1;accent-color:#7d8790;height:28px}
+  .verdict{margin-top:6px;font-size:13px}
+  .verdict .sun{color:#9a6f00;font-weight:600}
+  .opts{margin-top:6px;font-size:12.5px;color:var(--ink-2);display:flex;gap:14px}
+  .opts label{display:flex;align-items:center;gap:4px;cursor:pointer}
+  .note{margin-top:6px;font-size:11px;color:var(--ink-2)}
+  .collapse{display:none;border:0;background:none;font:inherit;color:var(--ink-2);cursor:pointer;padding:0 2px}
+  @media (max-width:600px){
+    .ui{top:auto;bottom:max(10px,env(safe-area-inset-bottom));left:8px;right:8px;width:auto;padding:10px 12px}
+    h1{font-size:15px}
+    .days{margin:8px 0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+    .days button{flex:0 0 auto;padding:3px 6px;font-size:11px}
+    .note{display:none}
+    .maplibregl-ctrl-bottom-right{bottom:auto;top:0}
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="ui">
+  <h1>Hochnebel <span class="seg" role="tablist"><button id="v2d" class="on">Overview</button><button id="v3d">3D</button></span></h1>
+  <div class="days" id="days"></div>
+  <div class="row"><b id="toplbl">900 m</b><input id="top" type="range" min="300" max="2200" step="25" value="900" aria-label="Fog top in metres"></div>
+  <div class="verdict" id="verdict"></div>
+  <div class="opts"><label><input type="checkbox" id="aerial"> Aerial photo</label></div>
+  <div class="note" id="note">Map © swisstopo · terrain © Mapterhorn (swissALTI3D) · fog top estimated from the MeteoSwiss local forecast.</div>
+</div>
+<script type="module">
+import * as maplibregl from 'https://cdn.jsdelivr.net/npm/maplibre-gl@6.20.0/dist/maplibre-gl.mjs';
+
+const CH_BOUNDS = [[5.95, 45.82], [10.49, 47.81]];
+const FOG_BOX = [3.9, 44.9, 12.5, 48.9];   // fog sea extent (lon0, lat0, lon1, lat1); faded out towards the edges
+const EXAG = 1.6;
+const narrow = () => innerWidth < 600;
+
+// hills people ask "is it above the fog?" about (coordinates and heights approximate)
+const PEAKS = [
+  ['Uetliberg', 47.3495, 8.4910, 870], ['Lägern', 47.4810, 8.3970, 856], ['Gurten', 46.9190, 7.4390, 858],
+  ['Bachtel', 47.2930, 8.8870, 1115], ['Hörnli', 47.3700, 8.9420, 1133], ['Weissenstein', 47.2530, 7.5080, 1284],
+  ['Napf', 47.0045, 7.9400, 1408], ['Chasseral', 47.1330, 7.0590, 1607], ['Rigi', 47.0564, 8.4850, 1798],
+  ['Moléson', 46.5480, 7.0180, 2002], ['Pilatus', 46.9790, 8.2550, 2128], ['Säntis', 47.2494, 9.3433, 2502],
+];
+let home = null;
+try { const p = JSON.parse(localStorage.getItem('sunEscape.home')); if (p && p.lat) home = p; } catch {}
+const features = PEAKS.map(([name, lat, lon, alt]) => ({type: 'Feature', geometry: {type: 'Point', coordinates: [lon, lat]},
+  properties: {name, alt, home: false}}));
+if (home) features.push({type: 'Feature', geometry: {type: 'Point', coordinates: [home.lon, home.lat]},
+  properties: {name: home.name, alt: home.alt, home: true}});
+
+const map = new maplibregl.Map({
+  container: 'map',
+  style: 'https://vectortiles.geo.admin.ch/styles/ch.swisstopo.lightbasemap.vt/style.json',
+  bounds: CH_BOUNDS, fitBoundsOptions: {padding: narrow() ? {top: 20, bottom: 260, left: 10, right: 10} : {top: 30, bottom: 30, left: 370, right: 30}},
+  maxPitch: 80, attributionControl: {compact: true},
+  canvasContextAttributes: {antialias: true},
+});
+map.addControl(new maplibregl.NavigationControl({visualizePitch: true}), 'bottom-right');
+
+let top = 900;
+// overview: grey = under the fog, warm tint = above it in the sun (thin blend over 40 m at the fog top)
+// 3D: below the fog top is hidden by the fog sea, so no grey wash there
+const fogColor = (t, three = !!map.getTerrain()) => ['interpolate', ['linear'], ['elevation'],
+  0, three ? 'rgba(118,130,143,0)' : 'rgba(118,130,143,0.62)', t - 40, three ? 'rgba(118,130,143,0)' : 'rgba(118,130,143,0.62)',
+  t, 'rgba(255,205,70,0.22)', 9000, 'rgba(255,205,70,0.22)'];
+
+// fog sea for the 3D view: one flat quad at the fog-top height, soft cloud noise in the shader
+const fogSea = {
+  id: 'fog-sea', type: 'custom', renderingMode: '3d',
+  onAdd(map, gl) {
+    const vs = `#version 300 es
+      uniform mat4 u_matrix; uniform float u_z; uniform vec4 u_box; in vec2 a_pos; out vec2 v_pos; out vec2 v_uv;
+      void main() { v_pos = a_pos; v_uv = (a_pos - u_box.xy) / (u_box.zw - u_box.xy); gl_Position = u_matrix * vec4(a_pos, u_z, 1.0); }`;
+    const fs = `#version 300 es
+      precision highp float; in vec2 v_pos; in vec2 v_uv; out vec4 fragColor;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+        return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+      void main() {
+        vec2 p = v_pos * 9000.0; float c = 0.5*n(p) + 0.25*n(p*2.1) + 0.125*n(p*4.3);
+        vec3 col = mix(vec3(0.86, 0.89, 0.92), vec3(1.0), c);
+        vec2 e = min(v_uv, 1.0 - v_uv); float edge = smoothstep(0.0, 0.18, min(e.x, e.y));
+        fragColor = vec4(col * 0.96, 0.96 * edge);
+      }`;
+    const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; };
+    this.prog = gl.createProgram();
+    gl.attachShader(this.prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(this.prog, sh(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(this.prog);
+    this.aPos = gl.getAttribLocation(this.prog, 'a_pos');
+    const a = maplibregl.MercatorCoordinate.fromLngLat([FOG_BOX[0], FOG_BOX[3]]);
+    const b = maplibregl.MercatorCoordinate.fromLngLat([FOG_BOX[2], FOG_BOX[1]]);
+    this.mPerUnit = maplibregl.MercatorCoordinate.fromLngLat([8.2, 46.8]).meterInMercatorCoordinateUnits();
+    this.box = [a.x, a.y, b.x, b.y];
+    this.buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([a.x, a.y, b.x, a.y, a.x, b.y, b.x, b.y]), gl.STATIC_DRAW);
+  },
+  render(gl, args) {
+    if (!map.getTerrain()) return;
+    gl.useProgram(this.prog);
+    gl.uniformMatrix4fv(gl.getUniformLocation(this.prog, 'u_matrix'), false, args.defaultProjectionData.mainMatrix);
+    gl.uniform1f(gl.getUniformLocation(this.prog, 'u_z'), top * EXAG * this.mPerUnit);
+    gl.uniform4fv(gl.getUniformLocation(this.prog, 'u_box'), this.box);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
+    gl.enableVertexAttribArray(this.aPos);
+    gl.vertexAttribPointer(this.aPos, 2, gl.FLOAT, false, 0, 0);
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  },
+};
+
+map.on('load', () => {
+  const firstLabel = map.getStyle().layers.find(l => l.type === 'symbol')?.id;
+  map.addSource('dem', {type: 'raster-dem', url: 'https://tiles.mapterhorn.com/tilejson.json', tileSize: 512});
+  map.addSource('swissimage', {type: 'raster', tileSize: 256, maxzoom: 19, bounds: [5.7, 45.6, 10.7, 48.0],
+    tiles: ['https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg'],
+    attribution: '© swisstopo'});
+  map.addLayer({id: 'aerial', type: 'raster', source: 'swissimage', layout: {visibility: 'none'}}, firstLabel);
+  map.addLayer({id: 'fog-relief', type: 'color-relief', source: 'dem', paint: {'color-relief-color': fogColor(top)}}, firstLabel);
+  map.addLayer(fogSea);
+  map.addSource('hills', {type: 'geojson', data: {type: 'FeatureCollection', features}});
+  map.addLayer({id: 'hills-dot', type: 'circle', source: 'hills', paint: {
+    'circle-radius': ['case', ['get', 'home'], 6, 4.5], 'circle-stroke-width': 1.5, 'circle-stroke-color': '#fff',
+    'circle-color': '#8a939b'}});
+  map.addLayer({id: 'hills-label', type: 'symbol', source: 'hills', layout: {
+    'text-field': ['concat', ['get', 'name'], ' ', ['to-string', ['get', 'alt']], ' m'],
+    'text-font': ['case', ['get', 'home'], ['literal', ['Frutiger Neue Condensed Bold']], ['literal', ['Frutiger Neue Condensed Medium']]],
+    'text-size': 13, 'text-offset': [0, -1.1], 'text-anchor': 'bottom', 'text-allow-overlap': true},
+    paint: {'text-color': '#2b3036', 'text-halo-width': 2.2, 'text-halo-color': '#ffffff'}});
+  map.setSky({'sky-color': '#7fb2e5', 'horizon-color': '#dceaf6', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.7,
+              'fog-color': '#eef2f5', 'fog-ground-blend': 0.2});
+  loadDays();
+});
+
+// fog top: map + labels + verdict
+const slider = document.getElementById('top');
+function setTop(m) {
+  top = m; slider.value = m;
+  document.getElementById('toplbl').textContent = `${m} m`;
+  if (map.getLayer('fog-relief')) {
+    map.setPaintProperty('fog-relief', 'color-relief-color', fogColor(m));
+    const up = ['>', ['get', 'alt'], m];
+    map.setPaintProperty('hills-dot', 'circle-color', ['case', up, '#f4b400', '#8a939b']);
+    map.setPaintProperty('hills-label', 'text-halo-color', ['case', up, '#ffd75e', '#ffffff']);
+    map.triggerRepaint();
+  }
+  const n = PEAKS.filter(p => p[3] > m).length;
+  let s = `<span class="sun">${n} of ${PEAKS.length}</span> labelled hills poke out of the fog.`;
+  if (home) s = home.alt > m ? `<span class="sun">☀︎ ${home.name} (${home.alt} m) is above the fog.</span> ` + s
+                             : `☁︎ ${home.name} (${home.alt} m) is under it; go above ~${m + 100} m. ` + s;
+  document.getElementById('verdict').innerHTML = s;
+}
+const daysEl = document.getElementById('days');
+slider.addEventListener('input', () => { setTop(+slider.value); for (const b of daysEl.children) b.classList.remove('on'); });
+
+async function loadDays() {
+  try {
+    const ft = await (await fetch('data/fogtop.json', {cache: 'no-cache'})).json();
+    const wd = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric'});
+    ft.days.slice(0, 7).forEach(d => {
+      const b = document.createElement('button');
+      b.innerHTML = d.fog ? `${wd(d.date)}<small>fog ~${d.top_m} m</small>` : `${wd(d.date)}<small>no fog sea</small>`;
+      if (!d.fog) b.classList.add('nofog');
+      b.onclick = () => {
+        for (const x of daysEl.children) x.classList.remove('on');
+        b.classList.add('on');
+        setTop(d.fog ? d.top_m : 300);
+        if (!d.fog) document.getElementById('verdict').textContent =
+          'No clear fog sea in the forecast this day (the lowlands are not grey while the hills are sunny).';
+      };
+      daysEl.appendChild(b);
+    });
+    const first = ft.days.findIndex(d => d.fog);
+    daysEl.children[Math.max(0, first)].click();
+  } catch (e) {
+    daysEl.textContent = 'No fog-top estimate available.';
+    setTop(900);
+  }
+}
+
+// views
+const b2 = document.getElementById('v2d'), b3 = document.getElementById('v3d');
+function view(three) {
+  b2.classList.toggle('on', !three); b3.classList.toggle('on', three);
+  if (three) {
+    map.setTerrain({source: 'dem', exaggeration: EXAG});
+    map.easeTo({center: narrow() ? [8.1, 47.1] : [8.05, 47.12], zoom: narrow() ? 7.8 : 8.55, pitch: 66, bearing: 160, duration: 1600});
+  } else {
+    map.setTerrain(null);
+    map.fitBounds(CH_BOUNDS, {pitch: 0, bearing: 0, duration: 1200,
+      padding: narrow() ? {top: 20, bottom: 260, left: 10, right: 10} : {top: 30, bottom: 30, left: 370, right: 30}});
+  }
+}
+// a click before the style has loaded waits for it (the dem source is added on load)
+const ready = f => map.getSource('dem') ? f() : map.once('load', f);
+b2.onclick = () => ready(() => { view(false); setTop(top); });
+b3.onclick = () => ready(() => { view(true); setTop(top); });
+document.getElementById('aerial').onchange = e => ready(() => map.setLayoutProperty('aerial', 'visibility', e.target.checked ? 'visible' : 'none'));
+setTop(900);
+window.__map = map;
+</script>
+</body>
+</html>
