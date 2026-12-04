@@ -34,7 +34,8 @@
   @media (max-width:600px){
     .ui{top:auto;bottom:max(10px,env(safe-area-inset-bottom));left:8px;right:8px;width:auto;padding:10px 12px}
     h1{font-size:15px}
-    .days{margin:8px 0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+    .days{margin:8px 0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;
+          -webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
     .days button{flex:0 0 auto;padding:3px 6px;font-size:11px}
     .note{display:none}
     .maplibregl-ctrl-bottom-right{bottom:auto;top:0}
@@ -59,6 +60,15 @@ const EXAG = 1.6;
 // ?top=NNN (from the preview on the main page) sets the fog top before anything loads and wins over the day presets
 const Q = (q => q >= 300 && q <= 2200 ? Math.round(q / 25) * 25 : null)(+new URLSearchParams(location.search).get('top'));
 const narrow = () => innerWidth < 600;
+// overview framing. Phone: the panel covers the bottom and Switzerland is wider than tall, so it sits right above
+// the panel (spare room goes to the top, not into a gap above the panel). Desktop: the panel is on the left.
+function overviewPadding() {
+  if (!narrow()) return {top: 30, bottom: 30, left: 370, right: 30};
+  const m = ll => maplibregl.MercatorCoordinate.fromLngLat(ll), a = m(CH_BOUNDS[0]), b = m(CH_BOUNDS[1]);
+  const bottom = document.querySelector('.ui').offsetHeight + 24;
+  const chH = (innerWidth - 20) * (a.y - b.y) / (b.x - a.x);   // Switzerland's height when it fills the width
+  return {top: Math.max(10, innerHeight - bottom - chH - 10), bottom, left: 10, right: 10};
+}
 
 // hills people ask "is it above the fog?" about (coordinates and heights approximate)
 const PEAKS = [
@@ -77,18 +87,19 @@ if (home) features.push({type: 'Feature', geometry: {type: 'Point', coordinates:
 const map = new maplibregl.Map({
   container: 'map',
   style: 'https://vectortiles.geo.admin.ch/styles/ch.swisstopo.imagerybasemap.vt/style.json',   // SWISSIMAGE + vector overlay
-  bounds: CH_BOUNDS, fitBoundsOptions: {padding: narrow() ? {top: 20, bottom: 260, left: 10, right: 10} : {top: 30, bottom: 30, left: 370, right: 30}},
+  bounds: CH_BOUNDS, fitBoundsOptions: {padding: overviewPadding()},
   maxPitch: 80, attributionControl: {compact: true},
   canvasContextAttributes: {antialias: true},
 });
 map.addControl(new maplibregl.NavigationControl({visualizePitch: true}), 'bottom-right');
 
 let top = Q || 900;
-// overview on the aerial photo: white haze = under the fog, faint warm tint = above it in the sun (40 m blend)
+// overview on the aerial photo: white haze = under the fog, clear photo = above it (40 m blend)
+// (no warm tint above: where SWISSIMAGE ends the photo is blank and a tint showed as yellow blotches)
 // 3D: below the fog top is hidden by the fog sea, so no grey wash there
 const fogColor = (t, three = !!map.getTerrain()) => ['interpolate', ['linear'], ['elevation'],
   0, three ? 'rgba(236,240,244,0)' : 'rgba(236,240,244,0.84)', t - 40, three ? 'rgba(236,240,244,0)' : 'rgba(236,240,244,0.84)',
-  t, 'rgba(255,205,70,0.12)', 9000, 'rgba(255,205,70,0.12)'];
+  t, 'rgba(236,240,244,0)', 9000, 'rgba(236,240,244,0)'];
 
 // fog sea for the 3D view: one flat quad at the fog-top height, soft cloud noise in the shader
 const fogSea = {
@@ -150,7 +161,9 @@ map.on('load', () => {
   map.addLayer({id: 'hills-label', type: 'symbol', source: 'hills', layout: {
     'text-field': ['concat', ['get', 'name'], ' ', ['to-string', ['get', 'alt']], ' m'],
     'text-font': ['case', ['get', 'home'], ['literal', ['Frutiger Neue Condensed Bold']], ['literal', ['Frutiger Neue Condensed Medium']]],
-    'text-size': 13, 'text-offset': [0, -1.1], 'text-anchor': 'bottom', 'text-allow-overlap': true},
+    // no overlap: each label tries four sides of its dot; home first, then higher hills; hidden ones return on zoom-in
+    'text-size': 13, 'text-variable-anchor': ['bottom', 'top', 'right', 'left'], 'text-radial-offset': 0.8,
+    'symbol-sort-key': ['case', ['get', 'home'], -100000, ['-', 0, ['get', 'alt']]]},
     paint: {'text-color': '#2b3036', 'text-halo-width': 2.2, 'text-halo-color': '#ffffff'}});
   map.setSky({'sky-color': '#7fb2e5', 'horizon-color': '#dceaf6', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.7,
               'fog-color': '#eef2f5', 'fog-ground-blend': 0.2});
@@ -181,7 +194,8 @@ slider.addEventListener('input', () => { setTop(+slider.value); for (const b of 
 async function loadDays() {
   try {
     const ft = await (await fetch('data/fogtop.json', {cache: 'no-cache'})).json();
-    const wd = d => new Date(d + 'T12:00:00Z').toLocaleDateString('de-CH', {weekday: 'short', day: 'numeric'});
+    const wd = d => { const t = new Date(d + 'T12:00:00Z');
+      return `${t.toLocaleDateString('de-CH', {weekday: 'short', timeZone: 'Europe/Zurich'}).replace('.', '')} ${t.getUTCDate()}.`; };
     const today = new Date().toLocaleDateString('en-CA', {timeZone: 'Europe/Zurich'});
     ft.days = ft.days.filter(d => d.date >= today);
     ft.days.slice(0, 7).forEach(d => {
@@ -197,6 +211,7 @@ async function loadDays() {
       };
       daysEl.appendChild(b);
     });
+    if (narrow() && !map.getTerrain()) map.fitBounds(CH_BOUNDS, {padding: overviewPadding(), duration: 0});
     if (Q) setTop(Q);
     else daysEl.children[Math.max(0, ft.days.findIndex(d => d.fog))]?.click();
   } catch (e) {
@@ -215,7 +230,7 @@ function view(three) {
   } else {
     map.setTerrain(null);
     map.fitBounds(CH_BOUNDS, {pitch: 0, bearing: 0, duration: 1200,
-      padding: narrow() ? {top: 20, bottom: 260, left: 10, right: 10} : {top: 30, bottom: 30, left: 370, right: 30}});
+      padding: overviewPadding()});
   }
 }
 // a click before the style has loaded waits for it (the dem source is added on load)
