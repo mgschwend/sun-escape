@@ -204,17 +204,19 @@
   </section>
 
   <div class="stack">
+    <section class="panel home-only">
+      <h2 id="striptitle"></h2>
+      <div class="days wide" id="days"></div>
+      <div class="stripfoot">
+        <div class="legend" style="margin:0">Grau = unter 1 h Sonne. 3+ graue Tage in Folge = «Sonnenflaute» (Banner).</div>
+        <div class="alertbox"><div style="font-size:18px">☀︎</div><div><div class="t" id="nexthome"></div></div></div>
+      </div>
+    </section>
+
     <section class="panel mappanel">
       <h2 id="maptitle">Sonnenschein-Prognose · nächste 5 Tage</h2>
       <div class="maprow" id="maprow"></div>
       <div class="maplegend" style="justify-content:center"><span>0 h</span><i></i><span id="maxh">9 h</span><span class="sub" style="margin-left:14px" id="mapnote"></span></div>
-    </section>
-
-    <section class="panel fogpanel" hidden>
-      <h2>Hochnebel · wie hoch liegt der Nebel?</h2>
-      <a class="fogmap" id="foglink" href="fog.html" title="Zoombare Nebelkarte und 3D-Ansicht öffnen"><canvas id="fogcv" width="1200" height="780" aria-label="Karte der Schweiz mit Nebelmeer bis zur gewählten Höhe"></canvas><span class="open">Ganze Karte &amp; 3D ›</span></a>
-      <div class="fogctl"><b id="foglbl">900 m</b><input type="range" id="fogtop" class="scrub" min="300" max="2200" step="25" value="900" aria-label="Nebelobergrenze in Metern"></div>
-      <div class="fognote" id="fognote"></div>
     </section>
 
     <section class="panel anim">
@@ -225,13 +227,11 @@
       <div class="maplegend" style="justify-content:center;margin-top:14px"><span>0 min</span><i></i><span>60 min Sonne pro Stunde</span><span class="sub" style="margin-left:14px" id="tlnote"></span></div>
     </section>
 
-    <section class="panel home-only">
-      <h2 id="striptitle"></h2>
-      <div class="days wide" id="days"></div>
-      <div class="stripfoot">
-        <div class="legend" style="margin:0">Grau = unter 1 h Sonne. 3+ graue Tage in Folge = «Sonnenflaute» (Banner).</div>
-        <div class="alertbox"><div style="font-size:18px">☀︎</div><div><div class="t" id="nexthome"></div></div></div>
-      </div>
+    <section class="panel fogpanel" hidden>
+      <h2>Hochnebel · wie hoch liegt der Nebel?</h2>
+      <a class="fogmap" id="foglink" href="fog.html" title="Zoombare Nebelkarte und 3D-Ansicht öffnen"><canvas id="fogcv" width="1200" height="780" aria-label="Karte der Schweiz mit Nebelmeer bis zur gewählten Höhe"></canvas><span class="open">Ganze Karte &amp; 3D ›</span></a>
+      <div class="fogctl"><b id="foglbl">900 m</b><input type="range" id="fogtop" class="scrub" min="300" max="2200" step="25" value="900" aria-label="Nebelobergrenze in Metern"></div>
+      <div class="fognote" id="fognote"></div>
     </section>
   </div>
 
