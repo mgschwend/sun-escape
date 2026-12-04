@@ -46,7 +46,9 @@ def control_items(model, valid):
     d = post(f"{API}/search", {"collections": [model["coll"]], "limit": 100,
                                "datetime": valid.strftime("%Y-%m-%dT%H:%M:%SZ"),
                                "query": {"title": {"startsWith": "DURSUN at"}}})
-    return [f for f in d["features"] if not f["properties"]["forecast:perturbed"]]
+    # a run that is still being published lists items before their files are attached: skip those, so the
+    # previous complete run is used instead of crashing in fetch() (seen 2026-12-04 14:55Z on the 12Z run)
+    return [f for f in d["features"] if not f["properties"]["forecast:perturbed"] and f.get("assets")]
 
 
 def fetch(item):
@@ -103,9 +105,11 @@ def day_sun(model, day):
     iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")
     parse = lambda s: datetime.fromisoformat(s.replace("Z", "+00:00"))
     runs = sorted({parse(f["properties"]["forecast:reference_datetime"]) for f in control_items(model, end_t)})
-    if not runs:
-        return None
     by_valid = {}
+
+    class Missing(Exception):
+        pass
+
     def dursun(run, valid):
         if valid == run:
             return 0.0
@@ -113,16 +117,26 @@ def day_sun(model, day):
             by_valid[valid] = control_items(model, valid)
         item = next((f for f in by_valid[valid] if f["properties"]["forecast:reference_datetime"] == iso(run)), None)
         if item is None:
-            sys.exit(f"{day} {model['key']}: DURSUN missing for run {iso(run)} valid {iso(valid)}")
+            raise Missing(run, valid)
         return read_values(fetch(item))
-    covers_from = max(start_t, runs[0])
-    bounds = [covers_from] + [r for r in runs if covers_from < r < end_t] + [end_t]
-    sun_s, used = 0.0, []
-    for a, b in zip(bounds, bounds[1:]):
-        r = max(x for x in runs if x <= a)
-        sun_s = sun_s + (dursun(r, b) - dursun(r, a))
-        used.append(r.strftime("%d %HZ"))
-    return {"sun_s": sun_s, "runs": runs, "used": used, "covers_from": covers_from, "end": end_t}
+
+    # a run that is still being published has gaps: drop it and stitch from the remaining runs
+    while runs:
+        try:
+            covers_from = max(start_t, runs[0])
+            bounds = [covers_from] + [r for r in runs if covers_from < r < end_t] + [end_t]
+            sun_s, used = 0.0, []
+            for a, b in zip(bounds, bounds[1:]):
+                r = max(x for x in runs if x <= a)
+                sun_s = sun_s + (dursun(r, b) - dursun(r, a))
+                used.append(r.strftime("%d %HZ"))
+            return {"sun_s": sun_s, "runs": runs, "used": used, "covers_from": covers_from, "end": end_t}
+        except Missing as e:
+            run, valid = e.args
+            print(f"{day} {model['key']}: DURSUN missing for run {iso(run)} valid {iso(valid)}; skipping that run",
+                  file=sys.stderr)
+            runs.remove(run)
+    return None
 
 
 def day_map(day):
