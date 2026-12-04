@@ -100,8 +100,7 @@
   .mapcap b{color:var(--ink)}
   .days.wide{height:92px;gap:10px;margin-top:26px}   /* room for the value label on the tallest bar */
   .days.wide .bar{max-width:none;border-radius:6px 6px 3px 3px}
-  .days.wide .day{cursor:pointer;border-radius:8px;padding:0 4px 2px}
-  .days.wide .day.sel{background:#fff;box-shadow:0 0 0 2px var(--ink) inset}
+  .days.wide .day{border-radius:8px;padding:0 4px 2px}
   .stripfoot{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap;margin-top:12px}
   .stripfoot .alertbox{margin-top:0}
   .sunbox{display:flex;gap:14px;align-items:flex-start;background:#fff;border-radius:12px;padding:14px 16px;margin:12px auto 4px;max-width:720px;border-left:5px solid var(--sun)}
@@ -113,8 +112,7 @@
   .sunbox .ctl{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:13px;color:var(--ink-2)}
   /* 5 maps in a row */
   .maprow{display:grid;grid-template-columns:repeat(5,minmax(170px,1fr));gap:10px;overflow-x:auto;padding:2px}
-  .tile{background:#fff;border-radius:12px;padding:8px 8px 10px;cursor:pointer;border:2px solid transparent}
-  .tile.sel{border-color:var(--ink)}
+  .tile{background:#fff;border-radius:12px;padding:8px 8px 10px;border:2px solid transparent}
   .tile .th{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;color:var(--ink-2)}
   .tile .th b{color:var(--ink);font-size:13.5px}
   .tile .q{font-size:10.5px;background:var(--fog);border-radius:99px;padding:0 6px;white-space:nowrap;flex:none}
@@ -256,7 +254,7 @@ function byDay(start_utc, sun_min){
 }
 const total = arr => arr ? arr.reduce((a,b)=>a+b,0) : 0;
 
-let HOME=null, FR, fi=0, timer=null, MAPS, days9=[], mapDays=[], sel=0, RUN=null;
+let HOME=null, FR, fi=0, timer=null, MAPS, days9=[], mapDays=[], RUN=null;
 const now=new Date(), nowL=local(now), nowH=nowL.hour+now.getMinutes()/60;
 
 // ---- place: null = not chosen yet, "none" = no location, else {pid, zip, name, lat, lon, alt}
@@ -267,8 +265,6 @@ async function main(){
   [MAPS, FR] = await Promise.all([get("data/sunmap.json").catch(()=>null), get("data/sunframes.json").catch(()=>null)]);
   mapDays=(MAPS?MAPS.maps.map(m=>m.date):[]).filter(d=>d>=nowL.date).slice(0,5);
   document.getElementById("change").onclick=openPicker;
-  document.addEventListener("keydown",e=>{ if(!document.getElementById("picker").hidden) return;
-    if(e.key==="ArrowLeft")select(sel-1); if(e.key==="ArrowRight")select(sel+1); });
   const p=savedPlace();
   await setPlace(p==="none"||p===null?null:p);
   if(p===null) openPicker();
@@ -285,7 +281,6 @@ async function setPlace(p){
   document.getElementById("badge").textContent = HOME
     ? `Live data · MeteoSwiss run ${parseStamp(RUN).toLocaleString("en-GB",{timeZone:TZ,weekday:"short",hour:"2-digit",minute:"2-digit"})}`
     : `Live data · MeteoSwiss ICON forecast`;
-  sel=0;
   if(HOME) hero();
   render(); initAnim();
 }
@@ -342,13 +337,11 @@ function hero(){
   n.textContent=`Next sun in ${N}: ${longDay(days9[first])}, ~${fmt(hrs[0])}–${fmt(hrs[hrs.length-1]+1)} (≈ ${ahead[first].toFixed(1)} h)`;
 }
 
-function select(i){ const n=HOME?days9.length:mapDays.length; if(i<0||i>=n) return; sel=i; render(); }
 function dayStrip(){
   const el=document.getElementById("days"); el.innerHTML="";
   if(!HOME) return;
   days9.forEach((d,i)=>{const v=total(HOME.d[d]);
-    el.insertAdjacentHTML("beforeend",`<div class="day${i===0?" today":""}${i===sel?" sel":""}" data-i="${i}"><div class="bar ${v>=1?"sun":""}" style="height:${Math.max(3,Math.min(v,9)/9*100)}%"><span class="v">${v.toFixed(1)}</span></div><div class="lbl">${i===0?"Today":dayName(d)}</div></div>`);});
-  el.querySelectorAll(".day").forEach(x=>x.onclick=()=>select(+x.dataset.i));
+    el.insertAdjacentHTML("beforeend",`<div class="day${i===0?" today":""}"><div class="bar ${v>=1?"sun":""}" style="height:${Math.max(3,Math.min(v,9)/9*100)}%"><span class="v">${v.toFixed(1)}</span></div><div class="lbl">${i===0?"Today":dayName(d)}</div></div>`);});
 }
 function render(){ dayStrip(); renderMaps(); }
 
@@ -368,9 +361,8 @@ function renderMaps(){
     const g=`<defs><clipPath id="clip${i}"><path d="${PATH}"/></clipPath></defs><path d="${PATH}" fill="#dfe3e6"/>${img}<path d="${PATH}" fill="none" stroke="#7d868f" stroke-width="2"/>${homeDot(2.2)}`;
     const hv=HOME?total(HOME.d[d]):0;
     const tc=HOME?`${esc(HOME.name)} <b>${hv.toFixed(1)} h</b> ${hv>=1?"☀︎":"☁︎"}`:`up to <b>${m.max_h} h</b> in places`;
-    return `<div class="tile${i===sel?" sel":""}" data-i="${i}"><div class="th"><span><b>${i===0?"Today":i===1?"Tomorrow":dayName(d)}</b> ${shortDate(d)}</span><span class="q">${m.res_km} km</span></div>
+    return `<div class="tile"><div class="th"><span><b>${i===0?"Today":i===1?"Tomorrow":dayName(d)}</b> ${shortDate(d)}</span><span class="q">${m.res_km} km</span></div>
       <svg viewBox="0 0 600 390" width="100%">${g}</svg><div class="tc">${tc}</div></div>`;}).join("");
-  document.querySelectorAll(".tile").forEach(t=>t.onclick=()=>select(+t.dataset.i));
 }
 
 // ---- animated hourly map: frame end_utc t covers (t-1h, t]
