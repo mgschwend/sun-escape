@@ -19,7 +19,10 @@ python3 -m http.server 8766 -d site          # open http://localhost:8766
 | `pipeline/reduce_forecast.py` | streams the newest ~30 MB `sre000h0` CSV, keeps all 4,071 postal-code points, splits them by the first two postal-code digits so the page loads one ≤70 KB file for the chosen place |
 | `pipeline/sun_map.py` | `DURSUN` control run → PNG per day, stitched from a chain of runs: ICON-CH1 (1 km, today + tomorrow), then ICON-CH2 (2 km, up to ~day 5) |
 | `pipeline/sun_frames.py` | `DURSUN` per daylight hour (difference of consecutive steps, freshest run per hour) → one PNG per hour for the animation, 5 days |
-| `site/index.html` | dashboard: place picker on first visit (any postal code, or "no location"), banner + 9-day strip for the chosen place, 5 day maps, hourly sun animation; reads `data/*.json` |
+| `site/index.html` | dashboard: place picker on first visit (any postal code, or "no location"), banner + 9-day strip for the chosen place, 5 day maps, fog preview (static aerial map + fog-height slider, tap → `fog.html`), hourly sun animation; reads `data/*.json` |
+| `pipeline/fog_top.py` | rough Hochnebel top per hour/day from the same local forecast: under the stratus the postal-code points get no sun, above it they do → `data/fogtop.json` (one number for northern Switzerland) |
+| `pipeline/bake_overview.py` | run once by hand: SWISSIMAGE aerial photo + Mapterhorn elevation on the page's map grid → `site/assets/ch-aerial.jpg`, `ch-dem.png` (committed) |
+| `site/fog.html` | zoomable fog map: swisstopo aerial imagery map (MapLibre), fog painted below the chosen height; 3D view with a flat fog sea on Mapterhorn terrain; `?top=NNN` sets the height |
 
 ## Findings (verified 2026-11-10)
 

@@ -122,6 +122,16 @@
   .tile .tc{font-size:12px;color:var(--ink-2);margin-top:4px;line-height:1.35}
   .tile .tc b{color:var(--ink)}
   .tile .tc .s{color:#8a6500;font-weight:620}
+  /* fog preview (static map; tap opens fog.html) */
+  .fogmap{display:block;position:relative;max-width:720px;margin:0 auto}
+  .fogmap canvas{display:block;width:100%;height:auto}
+  .fogmap .open{position:absolute;right:10px;bottom:10px;background:rgba(43,48,54,.82);color:#fff;font-size:12.5px;
+                padding:5px 10px;border-radius:99px;text-decoration:none}
+  .fogctl{display:flex;align-items:center;gap:12px;max-width:720px;margin:8px auto 0}
+  .fogctl b{font-size:18px;min-width:74px;font-variant-numeric:tabular-nums}
+  .fognote{max-width:720px;margin:6px auto 0;font-size:13.5px;color:var(--ink-2)}
+  .fognote b{color:var(--ink)}
+  .fognote .s{color:#8a6500;font-weight:620}
   /* animated hourly map */
   .anim .mapbox{max-width:720px;margin:0 auto;position:relative}
   .anim .now{text-align:center;font-size:15px;margin:2px 0 8px}
@@ -202,6 +212,13 @@
       <div class="maplegend" style="justify-content:center"><span>0 h</span><i></i><span id="maxh">9 h</span><span class="sub" style="margin-left:14px" id="mapnote"></span></div>
     </section>
 
+    <section class="panel fogpanel">
+      <h2>Hochnebel · how high is the fog?</h2>
+      <a class="fogmap" id="foglink" href="fog.html" title="Open the zoomable fog map and 3D view"><canvas id="fogcv" width="1200" height="780" aria-label="Map of Switzerland with the fog sea up to the chosen altitude"></canvas><span class="open">Full map &amp; 3D ›</span></a>
+      <div class="fogctl"><b id="foglbl">900 m</b><input type="range" id="fogtop" class="scrub" min="300" max="2200" step="25" value="900" aria-label="Fog top in metres"></div>
+      <div class="fognote" id="fognote"></div>
+    </section>
+
     <section class="panel anim">
       <h2>Sun hour by hour · next 5 days</h2>
       <div class="now" id="anow"></div>
@@ -220,7 +237,7 @@
     </section>
   </div>
 
-  <footer>Source: MeteoSwiss open data (local forecast sre000h0 per postal code, ICON-CH1/CH2 DURSUN). Your place is stored only in this browser.</footer>
+  <footer>Source: MeteoSwiss open data (local forecast sre000h0 per postal code, ICON-CH1/CH2 DURSUN). Aerial photo © swisstopo, terrain © Mapterhorn. Your place is stored only in this browser.</footer>
 </div>
 
 <div class="picker" id="picker" hidden>
@@ -287,7 +304,67 @@ async function setPlace(p){
     : `Live data · MeteoSwiss ICON forecast`;
   sel=0;
   if(HOME) hero();
-  render(); initAnim();
+  render(); initAnim(); initFog();
+}
+
+// ---- fog preview: static aerial map, fog painted where terrain < slider altitude; tap opens fog.html
+// site/assets/ch-aerial.jpg and ch-dem.png (height = value*20 m) cover sun_map's BBOX on this page's lon/lat grid
+const FOG_BBOX=[5.90,45.78,10.55,47.84];
+let FOG=null;
+async function initFog(){
+  if(!FOG){
+    const bmp = async u => createImageBitmap(await (await fetch(u)).blob(), {colorSpaceConversion:"none", premultiplyAlpha:"none"});
+    try{
+      const [aerial, dem, ft] = await Promise.all([bmp("assets/ch-aerial.jpg"), bmp("assets/ch-dem.png"), get("data/fogtop.json").catch(()=>null)]);
+      const c=Object.assign(document.createElement("canvas"),{width:dem.width,height:dem.height}), x=c.getContext("2d",{willReadFrequently:true});
+      x.drawImage(dem,0,0);
+      const px4=x.getImageData(0,0,dem.width,dem.height).data, h=new Uint16Array(dem.width*dem.height);
+      for(let i=0;i<h.length;i++) h[i]=px4[4*i]*20;
+      const layer=Object.assign(document.createElement("canvas"),{width:dem.width,height:dem.height});
+      FOG={aerial, h, layer, img:layer.getContext("2d").createImageData(dem.width,dem.height), ft, top:900};
+      const today=ft?.days?.find(d=>d.date===nowL.date);
+      if(today?.fog) FOG.top=today.top_m; else if(today) FOG.top=300;
+      const sl=document.getElementById("fogtop");
+      sl.value=FOG.top;
+      let raf=0;
+      sl.oninput=()=>{ FOG.top=+sl.value; cancelAnimationFrame(raf); raf=requestAnimationFrame(drawFog); };
+    }catch(e){ console.warn("fog preview", e); document.querySelector(".fogpanel").hidden=true; return; }
+  }
+  drawFog();
+}
+function drawFog(){
+  const {aerial, h, layer, img, ft, top}=FOG, d=img.data;
+  for(let i=0;i<h.length;i++){            // soft 60 m edge at the fog top
+    const a=Math.max(0,Math.min(1,(top-h[i])/60));
+    d[4*i]=236; d[4*i+1]=240; d[4*i+2]=244; d[4*i+3]=a*225;
+  }
+  layer.getContext("2d").putImageData(img,0,0);
+  const cv=document.getElementById("fogcv"), x=cv.getContext("2d"), S=cv.width/600;
+  const [x0,y0,x1,y1]=FOG_BBOX, rx=px(x0)*S, ry=py(y1)*S, rw=(px(x1)-px(x0))*S, rh=(py(y0)-py(y1))*S;
+  x.setTransform(1,0,0,1,0,0); x.clearRect(0,0,cv.width,cv.height);
+  x.save(); x.scale(S,S); x.clip(new Path2D(PATH)); x.setTransform(1,0,0,1,0,0);
+  x.imageSmoothingQuality="high";
+  x.drawImage(aerial,rx,ry,rw,rh); x.drawImage(layer,rx,ry,rw,rh);
+  x.restore();
+  x.save(); x.scale(S,S);
+  x.lineWidth=2; x.strokeStyle="#7d868f"; x.stroke(new Path2D(PATH));
+  if(HOME){ const hx=px(HOME.lon), hy=py(HOME.lat);
+    x.beginPath(); x.arc(hx,hy,6,0,7); x.fillStyle="#2b3036"; x.fill(); x.lineWidth=1.8; x.strokeStyle="#fff"; x.stroke();
+    x.font="600 14px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif"; x.lineWidth=3.5; x.strokeStyle="rgba(255,255,255,.9)";
+    x.strokeText(HOME.name,hx+10,hy-8); x.fillStyle="#2b3036"; x.fillText(HOME.name,hx+10,hy-8); }
+  x.restore();
+  document.getElementById("foglbl").textContent=`${top} m`;
+  document.getElementById("foglink").href=`fog.html?top=${top}`;
+  const days=(ft?.days||[]).filter(d=>d.date>=nowL.date).slice(0,5);
+  const today=days[0]?.date===nowL.date?days[0]:null;
+  let s = !ft ? "No fog forecast available." : today?.fog
+    ? `Fog sea in today's forecast, top <b>≈ ${today.top_m} m</b> (rough estimate).`
+    : "No fog sea in today's forecast.";
+  const next=days.slice(1).map(d=>`${dayName(d.date)} ${d.fog?"~"+d.top_m+" m":"none"}`).join(" · ");
+  if(next) s+=` Next days: ${next}.`;
+  if(HOME) s+= HOME.alt>top ? ` <span class="s">☀︎ ${esc(HOME.name)} (${HOME.alt} m) is above ${top} m.</span>`
+                            : ` ☁︎ ${esc(HOME.name)} (${HOME.alt} m) is under it; go above ~${top+100} m.`;
+  document.getElementById("fognote").innerHTML=s+" Tap the map for the zoomable map and 3D view.";
 }
 
 // ---- picker

@@ -36,6 +36,8 @@ jobs:
 
       - name: Spot forecasts (MeteoSwiss local forecast)
         run: python pipeline/reduce_forecast.py
+      - name: Fog-top estimate (Hochnebel, from the local forecast)
+        run: python pipeline/fog_top.py
       - name: Sunshine maps (ICON-CH1 1 km, ICON-CH2 2 km, DURSUN)
         run: python pipeline/sun_map.py
       - name: Hourly sunshine frames (animation)
