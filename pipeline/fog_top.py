@@ -4,7 +4,10 @@ Idea: under the stratus the postal-code points get no sun, above it they do. Nor
 share(band) = fraction of points in a 100 m altitude band with >= 30 sunshine minutes.
   fog top : lowest band from 400 m where this band and the next (each >= 5 points) are >= 50 % sunny
   fog hour: share below 600 m < 30 % and a fog top was found
-Per day: median top over the fog hours ending 10..14 UTC (needs >= 2 such hours).
+Per day: Hochnebel only if it lasts all day: in every hour ending 10..14 UTC (11-16 local) the lowlands stay
+grey (share below 600 m < 30 %; at least 3 such hours in the file), and a fog top was found in >= 2 of them.
+top = median of those tops. Fog that lifts at midday does not count. (The last hour often has no top: low sun
+leaves the hills under 30 sunny minutes too, so it only has to stay grey below.)
 One number for all of northern Switzerland; thresholds are first guesses (spike).
 
 Output: site/data/fogtop.json
@@ -30,7 +33,7 @@ def main():
             if v is not None and 10 <= int(ts[8:10]) <= 14:
                 by_hour[ts][alt // 100 * 100].append(v >= 30)
     share = lambda b: sum(b) / len(b) if b else None
-    hours, days = [], defaultdict(list)
+    hours, days, grey = [], defaultdict(list), defaultdict(list)
     for ts in sorted(by_hour):
         bands = by_hour[ts]
         low = [x for a, v in bands.items() if a < 600 for x in v]
@@ -45,13 +48,16 @@ def main():
         fog = lo is not None and lo < 0.3 and top is not None
         top = top if fog else None
         hours.append({"ts": ts, "low": round(lo, 2), "high": round(hi, 2), "fog": fog, "top_m": top})
+        grey[ts[:8]].append(lo is not None and lo < 0.3)
         if top:
             days[ts[:8]].append(top)
     out = []
     for d in sorted({h["ts"][:8] for h in hours}):
         tops = days.get(d, [])
-        out.append({"date": f"{d[:4]}-{d[4:6]}-{d[6:]}", "fog": len(tops) >= 2,
-                    "top_m": int(statistics.median(tops)) if len(tops) >= 2 else None, "fog_hours": len(tops)})
+        all_day = len(grey[d]) >= 3 and all(grey[d]) and len(tops) >= 2
+        out.append({"date": f"{d[:4]}-{d[4:6]}-{d[6:]}", "fog": all_day,
+                    "top_m": int(statistics.median(tops)) if all_day else None,
+                    "fog_hours": len(tops), "grey_hours": sum(grey[d]), "hours": len(grey[d])})
     (rf.OUT / "fogtop.json").write_text(json.dumps({"file": name, "days": out, "hours": hours}, indent=1))
     for d in out:
         print(d)

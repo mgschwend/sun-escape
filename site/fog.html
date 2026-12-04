@@ -207,7 +207,7 @@ async function loadDays() {
         b.classList.add('on');
         setTop(d.fog ? d.top_m : 300);
         if (!d.fog) document.getElementById('verdict').textContent =
-          'An diesem Tag kein klares Nebelmeer in der Prognose (das Flachland ist nicht grau, während die Hügel in der Sonne liegen).';
+          'An diesem Tag kein ganztägiges Nebelmeer in der Prognose (falls Nebel, löst er sich im Lauf des Tages auf).';
       };
       daysEl.appendChild(b);
     });
