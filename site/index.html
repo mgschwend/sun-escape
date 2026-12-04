@@ -304,7 +304,7 @@ async function setPlace(p){
 // site/assets/ch-aerial.jpg and ch-dem.png (height = value*20 m) cover sun_map's BBOX on this page's lon/lat grid
 const FOG_BBOX=[5.90,45.78,10.55,47.84];
 let FOG=null;
-// The panel starts hidden and only appears when one of the next 5 days in fogtop.json has an all-day fog sea.
+// The panel starts hidden and only appears when one of the next 5 days in fogtop.json has a fog sea (all day or until midday).
 async function initFog(){
   if(FOG===false) return;                 // no fog in the forecast (or load failed): panel stays hidden
   if(!FOG){
@@ -330,7 +330,7 @@ function drawFog(){
   const {aerial, h, layer, img, days, sel}=FOG, d=img.data, day=days[sel], top=day.fog?day.top_m:0;
   const label=i=>i===0?"Heute":i===1?"Morgen":dayName(days[i].date);
   const nav=document.getElementById("fogdays");
-  nav.innerHTML=days.map((x,i)=>`<button class="chip${i===sel?" on":""}" role="tab" aria-selected="${i===sel}" data-i="${i}"><b>${label(i)}</b>${x.fog?"Nebel ~"+x.top_m+" m":"kein Nebelmeer"}</button>`).join("");
+  nav.innerHTML=days.map((x,i)=>`<button class="chip${i===sel?" on":""}" role="tab" aria-selected="${i===sel}" data-i="${i}"><b>${label(i)}</b>${!x.fog?"kein Nebelmeer":x.clears?`~${x.top_m} m bis ${+x.clears.slice(0,2)} Uhr`:`Nebel ~${x.top_m} m`}</button>`).join("");
   nav.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{ FOG.sel=+b.dataset.i; drawFog(); });
   for(let i=0;i<h.length;i++){            // soft 60 m edge at the fog top
     const a=Math.max(0,Math.min(1,(top-h[i])/60));
@@ -353,9 +353,13 @@ function drawFog(){
   x.restore();
   document.getElementById("foglink").href = day.fog ? `fog.html?top=${top}` : "fog.html";
   const when = sel<2 ? label(sel) : longDay(day.date);
-  let s = day.fog ? `${when}: Nebelmeer den ganzen Tag, bis <b>≈ ${top} m</b> (grobe Schätzung).` : `${when}: kein ganztägiges Nebelmeer laut Prognose.`;
+  const until = day.clears ? +day.clears.slice(0,2) : null;   // fog sea until about this hour, then it lifts
+  let s = !day.fog ? `${when}: kein Nebelmeer laut Prognose.`
+        : until ? `${when}: Nebelmeer bis <b>≈ ${top} m</b>, löst sich gegen ${until} Uhr auf (grobe Schätzung).`
+        : `${when}: Nebelmeer den ganzen Tag, bis <b>≈ ${top} m</b> (grobe Schätzung).`;
   if(HOME && day.fog) s+= HOME.alt>top ? ` <span class="s">☀︎ ${esc(HOME.name)} (${HOME.alt} m) liegt über ${top} m.</span>`
-                            : ` ☁︎ ${esc(HOME.name)} (${HOME.alt} m) liegt darunter; Sonne erst über ~${top+100} m.`;
+                        : until ? ` ☁︎ ${esc(HOME.name)} (${HOME.alt} m) liegt bis gegen ${until} Uhr darunter.`
+                        : ` ☁︎ ${esc(HOME.name)} (${HOME.alt} m) liegt darunter; Sonne erst über ~${top+100} m.`;
   document.getElementById("fognote").innerHTML=s+" Tippe auf die Karte für die zoombare Karte und die 3D-Ansicht.";
 }
 
