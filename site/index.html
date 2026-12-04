@@ -125,8 +125,6 @@
   .fogmap canvas{display:block;width:100%;height:auto}
   .fogmap .open{position:absolute;right:10px;bottom:10px;background:rgba(43,48,54,.82);color:#fff;font-size:12.5px;
                 padding:5px 10px;border-radius:99px;text-decoration:none}
-  .fogctl{display:flex;align-items:center;gap:12px;max-width:720px;margin:8px auto 0}
-  .fogctl b{font-size:18px;min-width:74px;font-variant-numeric:tabular-nums}
   .fognote{max-width:720px;margin:6px auto 0;font-size:13.5px;color:var(--ink-2)}
   .fognote b{color:var(--ink)}
   .fognote .s{color:#8a6500;font-weight:620}
@@ -229,8 +227,8 @@
 
     <section class="panel fogpanel" hidden>
       <h2>Hochnebel · wie hoch liegt der Nebel?</h2>
-      <a class="fogmap" id="foglink" href="fog.html" title="Zoombare Nebelkarte und 3D-Ansicht öffnen"><canvas id="fogcv" width="1200" height="780" aria-label="Karte der Schweiz mit Nebelmeer bis zur gewählten Höhe"></canvas><span class="open">Ganze Karte &amp; 3D ›</span></a>
-      <div class="fogctl"><b id="foglbl">900 m</b><input type="range" id="fogtop" class="scrub" min="300" max="2200" step="25" value="900" aria-label="Nebelobergrenze in Metern"></div>
+      <div class="daynav" id="fogdays" role="tablist" aria-label="Tag"></div>
+      <a class="fogmap" id="foglink" href="fog.html" title="Zoombare Nebelkarte und 3D-Ansicht öffnen"><canvas id="fogcv" width="1200" height="780" aria-label="Karte der Schweiz mit dem Nebelmeer am gewählten Tag"></canvas><span class="open">Ganze Karte &amp; 3D ›</span></a>
       <div class="fognote" id="fognote"></div>
     </section>
   </div>
@@ -302,17 +300,18 @@ async function setPlace(p){
   render(); initAnim(); initFog();
 }
 
-// ---- fog preview: static aerial map, fog painted where terrain < slider altitude; tap opens fog.html
+// ---- fog preview: static aerial map, fog painted where terrain < the chosen day's fog top; tap opens fog.html
 // site/assets/ch-aerial.jpg and ch-dem.png (height = value*20 m) cover sun_map's BBOX on this page's lon/lat grid
 const FOG_BBOX=[5.90,45.78,10.55,47.84];
 let FOG=null;
-// The panel starts hidden and only appears when fogtop.json has a fog day today or later.
+// The panel starts hidden and only appears when one of the next 5 days in fogtop.json has a fog sea.
 async function initFog(){
   if(FOG===false) return;                 // no fog in the forecast (or load failed): panel stays hidden
   if(!FOG){
     const ft=await get("data/fogtop.json").catch(()=>null);
-    const fogDay=ft?.days?.find(d=>d.date>=nowL.date && d.fog);
-    if(!fogDay){ FOG=false; return; }
+    const days=(ft?.days||[]).filter(d=>d.date>=nowL.date).slice(0,5);   // same 5 days as the other panels
+    const sel=days.findIndex(d=>d.fog);
+    if(sel<0){ FOG=false; return; }
     const bmp = async u => createImageBitmap(await (await fetch(u)).blob(), {colorSpaceConversion:"none", premultiplyAlpha:"none"});
     try{
       const [aerial, dem] = await Promise.all([bmp("assets/ch-aerial.jpg"), bmp("assets/ch-dem.png")]);
@@ -321,18 +320,18 @@ async function initFog(){
       const px4=x.getImageData(0,0,dem.width,dem.height).data, h=new Uint16Array(dem.width*dem.height);
       for(let i=0;i<h.length;i++) h[i]=px4[4*i]*20;
       const layer=Object.assign(document.createElement("canvas"),{width:dem.width,height:dem.height});
-      FOG={aerial, h, layer, img:layer.getContext("2d").createImageData(dem.width,dem.height), ft, top:fogDay.top_m};   // first fog day
-      const sl=document.getElementById("fogtop");
-      sl.value=FOG.top;
-      let raf=0;
-      sl.oninput=()=>{ FOG.top=+sl.value; cancelAnimationFrame(raf); raf=requestAnimationFrame(drawFog); };
+      FOG={aerial, h, layer, img:layer.getContext("2d").createImageData(dem.width,dem.height), days, sel};   // first fog day
     }catch(e){ console.warn("fog preview", e); FOG=false; return; }
   }
   document.querySelector(".fogpanel").hidden=false;
   drawFog();
 }
 function drawFog(){
-  const {aerial, h, layer, img, ft, top}=FOG, d=img.data;
+  const {aerial, h, layer, img, days, sel}=FOG, d=img.data, day=days[sel], top=day.fog?day.top_m:0;
+  const label=i=>i===0?"Heute":i===1?"Morgen":dayName(days[i].date);
+  const nav=document.getElementById("fogdays");
+  nav.innerHTML=days.map((x,i)=>`<button class="chip${i===sel?" on":""}" role="tab" aria-selected="${i===sel}" data-i="${i}"><b>${label(i)}</b>${x.fog?"Nebel ~"+x.top_m+" m":"kein Nebel"}</button>`).join("");
+  nav.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{ FOG.sel=+b.dataset.i; drawFog(); });
   for(let i=0;i<h.length;i++){            // soft 60 m edge at the fog top
     const a=Math.max(0,Math.min(1,(top-h[i])/60));
     d[4*i]=236; d[4*i+1]=240; d[4*i+2]=244; d[4*i+3]=a*225;
@@ -352,16 +351,10 @@ function drawFog(){
     x.font="600 14px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif"; x.lineWidth=3.5; x.strokeStyle="rgba(255,255,255,.9)";
     x.strokeText(HOME.name,hx+10,hy-8); x.fillStyle="#2b3036"; x.fillText(HOME.name,hx+10,hy-8); }
   x.restore();
-  document.getElementById("foglbl").textContent=`${top} m`;
-  document.getElementById("foglink").href=`fog.html?top=${top}`;
-  const days=(ft?.days||[]).filter(d=>d.date>=nowL.date).slice(0,5);
-  const today=days[0]?.date===nowL.date?days[0]:null;
-  let s = !ft ? "Keine Nebelprognose verfügbar." : today?.fog
-    ? `Heute Nebelmeer laut Prognose, Obergrenze <b>≈ ${today.top_m} m</b> (grobe Schätzung).`
-    : "Heute kein Nebelmeer laut Prognose.";
-  const next=days.slice(1).map(d=>`${dayName(d.date)} ${d.fog?"~"+d.top_m+" m":"kein Nebel"}`).join(" · ");
-  if(next) s+=` Nächste Tage: ${next}.`;
-  if(HOME) s+= HOME.alt>top ? ` <span class="s">☀︎ ${esc(HOME.name)} (${HOME.alt} m) liegt über ${top} m.</span>`
+  document.getElementById("foglink").href = day.fog ? `fog.html?top=${top}` : "fog.html";
+  const when = sel<2 ? label(sel) : longDay(day.date);
+  let s = day.fog ? `${when}: Nebelmeer bis <b>≈ ${top} m</b> (grobe Schätzung).` : `${when}: kein Nebelmeer laut Prognose.`;
+  if(HOME && day.fog) s+= HOME.alt>top ? ` <span class="s">☀︎ ${esc(HOME.name)} (${HOME.alt} m) liegt über ${top} m.</span>`
                             : ` ☁︎ ${esc(HOME.name)} (${HOME.alt} m) liegt darunter; Sonne erst über ~${top+100} m.`;
   document.getElementById("fognote").innerHTML=s+" Tippe auf die Karte für die zoombare Karte und die 3D-Ansicht.";
 }
