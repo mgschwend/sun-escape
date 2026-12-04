@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="de-CH">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -44,11 +44,11 @@
 <body>
 <div id="map"></div>
 <div class="ui">
-  <h1><span><a class="back" href="./" title="Back to Sun Escape">‹ Sun Escape</a> · Hochnebel</span> <span class="seg" role="tablist"><button id="v2d" class="on">Overview</button><button id="v3d">3D</button></span></h1>
+  <h1><span><a class="back" href="./" title="Zurück zu Sun Escape">‹ Sun Escape</a> · Hochnebel</span> <span class="seg" role="tablist"><button id="v2d" class="on">Übersicht</button><button id="v3d">3D</button></span></h1>
   <div class="days" id="days"></div>
-  <div class="row"><b id="toplbl">900 m</b><input id="top" type="range" min="300" max="2200" step="25" value="900" aria-label="Fog top in metres"></div>
+  <div class="row"><b id="toplbl">900 m</b><input id="top" type="range" min="300" max="2200" step="25" value="900" aria-label="Nebelobergrenze in Metern"></div>
   <div class="verdict" id="verdict"></div>
-  <div class="note" id="note">Aerial photo and map © swisstopo · terrain © Mapterhorn (swissALTI3D) · fog top estimated from the MeteoSwiss local forecast.</div>
+  <div class="note" id="note">Luftbild und Karte © swisstopo · Gelände © Mapterhorn (swissALTI3D) · Nebelobergrenze geschätzt aus der MeteoSwiss-Lokalprognose.</div>
 </div>
 <script type="module">
 import * as maplibregl from 'https://cdn.jsdelivr.net/npm/maplibre-gl@6.20.0/dist/maplibre-gl.mjs';
@@ -170,9 +170,9 @@ function setTop(m) {
     map.triggerRepaint();
   }
   const n = PEAKS.filter(p => p[3] > m).length;
-  let s = `<span class="sun">${n} of ${PEAKS.length}</span> labelled hills poke out of the fog.`;
-  if (home) s = home.alt > m ? `<span class="sun">☀︎ ${home.name} (${home.alt} m) is above the fog.</span> ` + s
-                             : `☁︎ ${home.name} (${home.alt} m) is under it; go above ~${m + 100} m. ` + s;
+  let s = `<span class="sun">${n} von ${PEAKS.length}</span> beschrifteten Hügeln ragen aus dem Nebel.`;
+  if (home) s = home.alt > m ? `<span class="sun">☀︎ ${home.name} (${home.alt} m) liegt über dem Nebel.</span> ` + s
+                             : `☁︎ ${home.name} (${home.alt} m) liegt darunter; Sonne erst über ~${m + 100} m. ` + s;
   document.getElementById('verdict').innerHTML = s;
 }
 const daysEl = document.getElementById('days');
@@ -181,26 +181,26 @@ slider.addEventListener('input', () => { setTop(+slider.value); for (const b of 
 async function loadDays() {
   try {
     const ft = await (await fetch('data/fogtop.json', {cache: 'no-cache'})).json();
-    const wd = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', {weekday: 'short', day: 'numeric'});
+    const wd = d => new Date(d + 'T12:00:00Z').toLocaleDateString('de-CH', {weekday: 'short', day: 'numeric'});
     const today = new Date().toLocaleDateString('en-CA', {timeZone: 'Europe/Zurich'});
     ft.days = ft.days.filter(d => d.date >= today);
     ft.days.slice(0, 7).forEach(d => {
       const b = document.createElement('button');
-      b.innerHTML = d.fog ? `${wd(d.date)}<small>fog ~${d.top_m} m</small>` : `${wd(d.date)}<small>no fog sea</small>`;
+      b.innerHTML = d.fog ? `${wd(d.date)}<small>Nebel ~${d.top_m} m</small>` : `${wd(d.date)}<small>kein Nebelmeer</small>`;
       if (!d.fog) b.classList.add('nofog');
       b.onclick = () => {
         for (const x of daysEl.children) x.classList.remove('on');
         b.classList.add('on');
         setTop(d.fog ? d.top_m : 300);
         if (!d.fog) document.getElementById('verdict').textContent =
-          'No clear fog sea in the forecast this day (the lowlands are not grey while the hills are sunny).';
+          'An diesem Tag kein klares Nebelmeer in der Prognose (das Flachland ist nicht grau, während die Hügel in der Sonne liegen).';
       };
       daysEl.appendChild(b);
     });
     if (Q) setTop(Q);
     else daysEl.children[Math.max(0, ft.days.findIndex(d => d.fog))]?.click();
   } catch (e) {
-    daysEl.textContent = 'No fog-top estimate available.';
+    daysEl.textContent = 'Keine Schätzung der Nebelobergrenze verfügbar.';
     setTop(900);
   }
 }

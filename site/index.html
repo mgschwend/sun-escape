@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="de-CH">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -190,8 +190,8 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>Sun Escape <span id="homename"></span> <button class="link" id="change">choose place</button></h1>
-    <span class="mockbadge" id="badge">loading…</span>
+    <h1>Sun Escape <span id="homename"></span> <button class="link" id="change">Ort wählen</button></h1>
+    <span class="mockbadge" id="badge">lädt…</span>
   </header>
 
   <section class="hero home-only" style="margin-top:16px">
@@ -205,46 +205,46 @@
 
   <div class="stack">
     <section class="panel mappanel">
-      <h2 id="maptitle">Forecast sunshine · next 5 days</h2>
+      <h2 id="maptitle">Sonnenschein-Prognose · nächste 5 Tage</h2>
       <div class="maprow" id="maprow"></div>
       <div class="maplegend" style="justify-content:center"><span>0 h</span><i></i><span id="maxh">9 h</span><span class="sub" style="margin-left:14px" id="mapnote"></span></div>
     </section>
 
-    <section class="panel fogpanel">
-      <h2>Hochnebel · how high is the fog?</h2>
-      <a class="fogmap" id="foglink" href="fog.html" title="Open the zoomable fog map and 3D view"><canvas id="fogcv" width="1200" height="780" aria-label="Map of Switzerland with the fog sea up to the chosen altitude"></canvas><span class="open">Full map &amp; 3D ›</span></a>
-      <div class="fogctl"><b id="foglbl">900 m</b><input type="range" id="fogtop" class="scrub" min="300" max="2200" step="25" value="900" aria-label="Fog top in metres"></div>
+    <section class="panel fogpanel" hidden>
+      <h2>Hochnebel · wie hoch liegt der Nebel?</h2>
+      <a class="fogmap" id="foglink" href="fog.html" title="Zoombare Nebelkarte und 3D-Ansicht öffnen"><canvas id="fogcv" width="1200" height="780" aria-label="Karte der Schweiz mit Nebelmeer bis zur gewählten Höhe"></canvas><span class="open">Ganze Karte &amp; 3D ›</span></a>
+      <div class="fogctl"><b id="foglbl">900 m</b><input type="range" id="fogtop" class="scrub" min="300" max="2200" step="25" value="900" aria-label="Nebelobergrenze in Metern"></div>
       <div class="fognote" id="fognote"></div>
     </section>
 
     <section class="panel anim">
-      <h2>Sun hour by hour · next 5 days</h2>
+      <h2>Sonne Stunde für Stunde · nächste 5 Tage</h2>
       <div class="now" id="anow"></div>
       <div class="mapbox"><svg id="amap" viewBox="0 0 600 390" width="100%"></svg></div>
-      <div class="ctl"><button class="play" id="aplay" title="Play / pause">▶</button><button id="aprev" title="Previous hour">‹</button><button id="anext" title="Next hour">›</button><div class="tlwrap"><div class="tl" id="atl"></div><input type="range" id="ascrub" class="scrub" min="0" max="0" step="1" value="0" aria-label="Hour"></div></div>
-      <div class="maplegend" style="justify-content:center;margin-top:14px"><span>0 min</span><i></i><span>60 min of sun in the hour</span><span class="sub" style="margin-left:14px" id="tlnote"></span></div>
+      <div class="ctl"><button class="play" id="aplay" title="Abspielen / Pause">▶</button><button id="aprev" title="Vorherige Stunde">‹</button><button id="anext" title="Nächste Stunde">›</button><div class="tlwrap"><div class="tl" id="atl"></div><input type="range" id="ascrub" class="scrub" min="0" max="0" step="1" value="0" aria-label="Stunde"></div></div>
+      <div class="maplegend" style="justify-content:center;margin-top:14px"><span>0 min</span><i></i><span>60 min Sonne pro Stunde</span><span class="sub" style="margin-left:14px" id="tlnote"></span></div>
     </section>
 
     <section class="panel home-only">
       <h2 id="striptitle"></h2>
       <div class="days wide" id="days"></div>
       <div class="stripfoot">
-        <div class="legend" style="margin:0">Grey = under 1 h of sun. 3+ grey days in a row = "sun drought" (banner).</div>
+        <div class="legend" style="margin:0">Grau = unter 1 h Sonne. 3+ graue Tage in Folge = «Sonnenflaute» (Banner).</div>
         <div class="alertbox"><div style="font-size:18px">☀︎</div><div><div class="t" id="nexthome"></div></div></div>
       </div>
     </section>
   </div>
 
-  <footer>Source: MeteoSwiss open data (local forecast sre000h0 per postal code, ICON-CH1/CH2 DURSUN). Aerial photo © swisstopo, terrain © Mapterhorn. Your place is stored only in this browser.</footer>
+  <footer>Quelle: MeteoSwiss Open Data (Lokalprognose sre000h0 pro Postleitzahl, ICON-CH1/CH2 DURSUN). Luftbild © swisstopo, Gelände © Mapterhorn. Dein Ort wird nur in diesem Browser gespeichert.</footer>
 </div>
 
 <div class="picker" id="picker" hidden>
   <div class="pcard" role="dialog" aria-labelledby="ptitle">
-    <h3 id="ptitle">Where are you?</h3>
-    <p class="sub">Pick your town or village to see its own sun forecast. Optional: the maps work without it.</p>
-    <input id="psearch" type="search" placeholder="Town or postal code" autocomplete="off" enterkeyhint="search">
+    <h3 id="ptitle">Wo bist du?</h3>
+    <p class="sub">Wähle deine Gemeinde oder Ortschaft für deine eigene Sonnenprognose. Optional: Die Karten funktionieren auch ohne.</p>
+    <input id="psearch" type="search" placeholder="Ort oder Postleitzahl" autocomplete="off" enterkeyhint="search">
     <div class="presults" id="presults"></div>
-    <button class="pnone" id="pnone">No location · just the maps</button>
+    <button class="pnone" id="pnone">Kein Ort · nur die Karten</button>
   </div>
 </div>
 
@@ -255,8 +255,8 @@ const TZ="Europe/Zurich", KEY="sunEscape.home";
 const fmt = t => String(Math.floor(t)).padStart(2,"0")+":"+String(Math.round((t%1)*60)).padStart(2,"0");
 const partsFmt = new Intl.DateTimeFormat("en-CA",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",hourCycle:"h23"});
 function local(d){const p=Object.fromEntries(partsFmt.formatToParts(d).map(x=>[x.type,x.value]));return {date:`${p.year}-${p.month}-${p.day}`, hour:+p.hour};}
-const dayName = iso => new Date(iso+"T12:00:00Z").toLocaleDateString("en-GB",{weekday:"short",timeZone:TZ});
-const longDay = iso => new Date(iso+"T12:00:00Z").toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short",timeZone:TZ});
+const dayName = iso => new Date(iso+"T12:00:00Z").toLocaleDateString("de-CH",{weekday:"short",timeZone:TZ});
+const longDay = iso => new Date(iso+"T12:00:00Z").toLocaleDateString("de-CH",{weekday:"short",day:"numeric",month:"short",timeZone:TZ});
 const shortDate = iso => longDay(iso).split(" ").slice(1).join(" ");
 const parseStamp = s => new Date(Date.UTC(+s.slice(0,4),+s.slice(4,6)-1,+s.slice(6,8),+s.slice(8,10),+s.slice(10,12)));
 const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -293,11 +293,11 @@ async function setPlace(p){
       if(s){ HOME={...p, d:byDay(c.start_utc, s)}; RUN=c.run_utc; } }catch(e){ console.warn(e); } }
   document.body.classList.toggle("nohome", !HOME);
   document.getElementById("homename").textContent = HOME ? "· "+HOME.name : "";
-  document.getElementById("change").textContent = HOME ? "change" : "choose place";
+  document.getElementById("change").textContent = HOME ? "ändern" : "Ort wählen";
   days9 = HOME ? Object.keys(HOME.d).filter(d=>d>=nowL.date).slice(0,9) : [];
   document.getElementById("badge").textContent = HOME
-    ? `Live data · MeteoSwiss run ${parseStamp(RUN).toLocaleString("en-GB",{timeZone:TZ,weekday:"short",hour:"2-digit",minute:"2-digit"})}`
-    : `Live data · MeteoSwiss ICON forecast`;
+    ? `Live-Daten · MeteoSwiss-Lauf ${parseStamp(RUN).toLocaleString("de-CH",{timeZone:TZ,weekday:"short",hour:"2-digit",minute:"2-digit"})}`
+    : `Live-Daten · MeteoSwiss ICON-Prognose`;
   if(HOME) hero();
   render(); initAnim(); initFog();
 }
@@ -306,25 +306,29 @@ async function setPlace(p){
 // site/assets/ch-aerial.jpg and ch-dem.png (height = value*20 m) cover sun_map's BBOX on this page's lon/lat grid
 const FOG_BBOX=[5.90,45.78,10.55,47.84];
 let FOG=null;
+// The panel starts hidden and only appears when fogtop.json has a fog day today or later.
 async function initFog(){
+  if(FOG===false) return;                 // no fog in the forecast (or load failed): panel stays hidden
   if(!FOG){
+    const ft=await get("data/fogtop.json").catch(()=>null);
+    const fogDay=ft?.days?.find(d=>d.date>=nowL.date && d.fog);
+    if(!fogDay){ FOG=false; return; }
     const bmp = async u => createImageBitmap(await (await fetch(u)).blob(), {colorSpaceConversion:"none", premultiplyAlpha:"none"});
     try{
-      const [aerial, dem, ft] = await Promise.all([bmp("assets/ch-aerial.jpg"), bmp("assets/ch-dem.png"), get("data/fogtop.json").catch(()=>null)]);
+      const [aerial, dem] = await Promise.all([bmp("assets/ch-aerial.jpg"), bmp("assets/ch-dem.png")]);
       const c=Object.assign(document.createElement("canvas"),{width:dem.width,height:dem.height}), x=c.getContext("2d",{willReadFrequently:true});
       x.drawImage(dem,0,0);
       const px4=x.getImageData(0,0,dem.width,dem.height).data, h=new Uint16Array(dem.width*dem.height);
       for(let i=0;i<h.length;i++) h[i]=px4[4*i]*20;
       const layer=Object.assign(document.createElement("canvas"),{width:dem.width,height:dem.height});
-      FOG={aerial, h, layer, img:layer.getContext("2d").createImageData(dem.width,dem.height), ft, top:900};
-      const today=ft?.days?.find(d=>d.date===nowL.date);
-      if(today?.fog) FOG.top=today.top_m; else if(today) FOG.top=300;
+      FOG={aerial, h, layer, img:layer.getContext("2d").createImageData(dem.width,dem.height), ft, top:fogDay.top_m};   // first fog day
       const sl=document.getElementById("fogtop");
       sl.value=FOG.top;
       let raf=0;
       sl.oninput=()=>{ FOG.top=+sl.value; cancelAnimationFrame(raf); raf=requestAnimationFrame(drawFog); };
-    }catch(e){ console.warn("fog preview", e); document.querySelector(".fogpanel").hidden=true; return; }
+    }catch(e){ console.warn("fog preview", e); FOG=false; return; }
   }
+  document.querySelector(".fogpanel").hidden=false;
   drawFog();
 }
 function drawFog(){
@@ -352,14 +356,14 @@ function drawFog(){
   document.getElementById("foglink").href=`fog.html?top=${top}`;
   const days=(ft?.days||[]).filter(d=>d.date>=nowL.date).slice(0,5);
   const today=days[0]?.date===nowL.date?days[0]:null;
-  let s = !ft ? "No fog forecast available." : today?.fog
-    ? `Fog sea in today's forecast, top <b>≈ ${today.top_m} m</b> (rough estimate).`
-    : "No fog sea in today's forecast.";
-  const next=days.slice(1).map(d=>`${dayName(d.date)} ${d.fog?"~"+d.top_m+" m":"none"}`).join(" · ");
-  if(next) s+=` Next days: ${next}.`;
-  if(HOME) s+= HOME.alt>top ? ` <span class="s">☀︎ ${esc(HOME.name)} (${HOME.alt} m) is above ${top} m.</span>`
-                            : ` ☁︎ ${esc(HOME.name)} (${HOME.alt} m) is under it; go above ~${top+100} m.`;
-  document.getElementById("fognote").innerHTML=s+" Tap the map for the zoomable map and 3D view.";
+  let s = !ft ? "Keine Nebelprognose verfügbar." : today?.fog
+    ? `Heute Nebelmeer laut Prognose, Obergrenze <b>≈ ${today.top_m} m</b> (grobe Schätzung).`
+    : "Heute kein Nebelmeer laut Prognose.";
+  const next=days.slice(1).map(d=>`${dayName(d.date)} ${d.fog?"~"+d.top_m+" m":"kein Nebel"}`).join(" · ");
+  if(next) s+=` Nächste Tage: ${next}.`;
+  if(HOME) s+= HOME.alt>top ? ` <span class="s">☀︎ ${esc(HOME.name)} (${HOME.alt} m) liegt über ${top} m.</span>`
+                            : ` ☁︎ ${esc(HOME.name)} (${HOME.alt} m) liegt darunter; Sonne erst über ~${top+100} m.`;
+  document.getElementById("fognote").innerHTML=s+" Tippe auf die Karte für die zoombare Karte und die 3D-Ansicht.";
 }
 
 // ---- picker
@@ -367,15 +371,15 @@ let PLACES=null;
 const norm = s => s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();
 async function openPicker(){
   const pk=document.getElementById("picker"), inp=document.getElementById("psearch"), out=document.getElementById("presults");
-  pk.hidden=false; stop(); inp.value=""; out.innerHTML=`<div class="sub">loading places…</div>`;
+  pk.hidden=false; stop(); inp.value=""; out.innerHTML=`<div class="sub">lädt Orte…</div>`;
   if(!PLACES){ try{ const d=await get("data/places.json"); PLACES=d.places.map(([pid,zip,name,lat,lon,alt])=>({pid:String(pid),zip,name,lat,lon,alt,n:norm(name)})); }
-    catch(e){ out.innerHTML=`<div class="sub">Couldn't load the place list.</div>`; return; } }
+    catch(e){ out.innerHTML=`<div class="sub">Ortsliste konnte nicht geladen werden.</div>`; return; } }
   const list=()=>{ const q=norm(inp.value.trim());
-    if(!q){ out.innerHTML=`<div class="sub">${PLACES.length.toLocaleString("en-GB")} Swiss postal codes</div>`; return; }
+    if(!q){ out.innerHTML=`<div class="sub">${PLACES.length.toLocaleString("de-CH")} Schweizer Postleitzahlen</div>`; return; }
     const hits=PLACES.map(p=>{ let r = p.zip.startsWith(q)?0 : p.n.startsWith(q)?1 : p.n.split(/[\s\-\/(]+/).some(w=>w.startsWith(q))?2 : p.n.includes(q)?3 : 9; return [r,p]; })
       .filter(([r])=>r<9).sort((a,b)=>a[0]-b[0]||a[1].name.length-b[1].name.length||a[1].name.localeCompare(b[1].name)).slice(0,8);
     out.innerHTML = hits.length ? hits.map(([,p])=>`<button class="pres" data-pid="${p.pid}"><b>${esc(p.name)}</b> <span>${p.zip} · ${p.alt} m</span></button>`).join("")
-                                : `<div class="sub">No match. Try the postal code.</div>`;
+                                : `<div class="sub">Kein Treffer. Versuch es mit der Postleitzahl.</div>`;
     out.querySelectorAll(".pres").forEach(b=>b.onclick=()=>choose(PLACES.find(p=>p.pid===b.dataset.pid)));
   };
   inp.oninput=list; inp.onkeydown=e=>{ if(e.key==="Enter"){ const b=out.querySelector(".pres"); if(b) b.click(); } if(e.key==="Escape") closePicker(); };
@@ -400,25 +404,25 @@ function hero(){
   const t=document.getElementById("herotitle"), p=document.getElementById("herotext");
   document.querySelector(".hero").classList.toggle("sunny", streak<3 && tot[0]>=1);
   if(streak>=3){ document.getElementById("heroicon").textContent="☁︎";
-    t.textContent=`No real sun in ${N} for the next ${streak===tot.length?streak+"+":streak} days`;
-    p.innerHTML= first>=0?`First sunny day forecast: <b>${longDay(days9[first])}</b> (≈ ${ahead[first].toFixed(1)} h).`:"No day with ≥ 1 h sun in the forecast."; }
+    t.textContent=`Keine richtige Sonne in ${N} in den nächsten ${streak===tot.length?streak+"+":streak} Tagen`;
+    p.innerHTML= first>=0?`Erster sonniger Tag laut Prognose: <b>${longDay(days9[first])}</b> (≈ ${ahead[first].toFixed(1)} h).`:"Kein Tag mit ≥ 1 h Sonne in der Prognose."; }
   else { document.getElementById("heroicon").textContent=tot[0]>=1?"☀︎":"⛅︎";
-    t.textContent= tot[0]>=1?`Sun in ${N} today: ≈ ${tot[0].toFixed(1)} h`:`Little sun today, but no sun drought ahead`;
-    p.innerHTML= first>=0?`Next sun: <b>${first===0?"later today":longDay(days9[first])}</b> (≈ ${ahead[first].toFixed(1)} h).`:""; }
-  document.getElementById("herometa").innerHTML=`<span>Sun next 9 days: <b>${tot.reduce((a,b)=>a+b,0).toFixed(1)} h</b></span><span>Source: MeteoSwiss local forecast, ${esc(HOME.zip)} ${esc(N)}</span>`;
-  document.getElementById("striptitle").textContent=`${N} · sunshine hours, next 9 days`;
+    t.textContent= tot[0]>=1?`Heute in ${N}: ≈ ${tot[0].toFixed(1)} h Sonne`:`Wenig Sonne heute, aber keine Sonnenflaute in Sicht`;
+    p.innerHTML= first>=0?`Nächste Sonne: <b>${first===0?"später heute":longDay(days9[first])}</b> (≈ ${ahead[first].toFixed(1)} h).`:""; }
+  document.getElementById("herometa").innerHTML=`<span>Sonne nächste 9 Tage: <b>${tot.reduce((a,b)=>a+b,0).toFixed(1)} h</b></span><span>Quelle: MeteoSwiss-Lokalprognose, ${esc(HOME.zip)} ${esc(N)}</span>`;
+  document.getElementById("striptitle").textContent=`${N} · Sonnenstunden, nächste 9 Tage`;
   const n=document.getElementById("nexthome");
-  if(first<0){n.textContent=`No sun in ${N} in the forecast`;return;}
+  if(first<0){n.textContent=`Keine Sonne in ${N} in der Prognose`;return;}
   // sun spread thinly over many hours (e.g. 0.1 h each) must still give a window: threshold = min(0.15, half the day's peak)
   const h=HOME.d[days9[first]], thr=Math.min(0.15,Math.max(...h)/2), hrs=h.map((v,i)=>v>=thr&&v>0&&(first>0||i>=Math.floor(nowH))?i:-1).filter(i=>i>=0);
-  n.textContent=`Next sun in ${N}: ${longDay(days9[first])}, ~${fmt(hrs[0])}–${fmt(hrs[hrs.length-1]+1)} (≈ ${ahead[first].toFixed(1)} h)`;
+  n.textContent=`Nächste Sonne in ${N}: ${longDay(days9[first])}, ~${fmt(hrs[0])}–${fmt(hrs[hrs.length-1]+1)} (≈ ${ahead[first].toFixed(1)} h)`;
 }
 
 function dayStrip(){
   const el=document.getElementById("days"); el.innerHTML="";
   if(!HOME) return;
   days9.forEach((d,i)=>{const v=total(HOME.d[d]);
-    el.insertAdjacentHTML("beforeend",`<div class="day${i===0?" today":""}"><div class="bar ${v>=1?"sun":""}" style="height:${Math.max(3,Math.min(v,9)/9*100)}%"><span class="v">${v.toFixed(1)}</span></div><div class="lbl">${i===0?"Today":dayName(d)}</div></div>`);});
+    el.insertAdjacentHTML("beforeend",`<div class="day${i===0?" today":""}"><div class="bar ${v>=1?"sun":""}" style="height:${Math.max(3,Math.min(v,9)/9*100)}%"><span class="v">${v.toFixed(1)}</span></div><div class="lbl">${i===0?"Heute":dayName(d)}</div></div>`);});
 }
 function render(){ dayStrip(); renderMaps(); }
 
@@ -431,14 +435,14 @@ function homeDot(k, label){
 function renderMaps(){
   document.getElementById("maxh").textContent=(MAPS?MAPS.full_yellow_h:9)+" h";
   const used=[...new Set(mapDays.map(d=>{const m=MAPS.maps.find(x=>x.date===d);return `${m.model} ${m.res_km} km`;}))];
-  document.getElementById("mapnote").textContent=`transparent = no sun · full yellow = ${MAPS?MAPS.full_yellow_h:9} h · ${used.join(", ")}`;
+  document.getElementById("mapnote").textContent=`transparent = keine Sonne · voll gelb = ${MAPS?MAPS.full_yellow_h:9} h · ${used.join(", ")}`;
   document.getElementById("maprow").innerHTML=mapDays.map((d,i)=>{
     const m=MAPS.maps.find(x=>x.date===d), [x0,y0,x1,y1]=MAPS.bbox;
     const img=`<image href="data/${m.png}" x="${px(x0)}" y="${py(y1)}" width="${px(x1)-px(x0)}" height="${py(y0)-py(y1)}" preserveAspectRatio="none" clip-path="url(#clip${i})"/>`;
     const g=`<defs><clipPath id="clip${i}"><path d="${PATH}"/></clipPath></defs><path d="${PATH}" fill="#dfe3e6"/>${img}<path d="${PATH}" fill="none" stroke="#7d868f" stroke-width="2"/>${homeDot(2.2)}`;
     const hv=HOME?total(HOME.d[d]):0;
-    const tc=HOME?`${esc(HOME.name)} <b>${hv.toFixed(1)} h</b> ${hv>=1?"☀︎":"☁︎"}`:`up to <b>${m.max_h} h</b> in places`;
-    return `<div class="tile"><div class="th"><span><b>${i===0?"Today":i===1?"Tomorrow":dayName(d)}</b> ${shortDate(d)}</span><span class="q">${m.res_km} km</span></div>
+    const tc=HOME?`${esc(HOME.name)} <b>${hv.toFixed(1)} h</b> ${hv>=1?"☀︎":"☁︎"}`:`stellenweise bis <b>${m.max_h} h</b>`;
+    return `<div class="tile"><div class="th"><span><b>${i===0?"Heute":i===1?"Morgen":dayName(d)}</b> ${shortDate(d)}</span><span class="q">${m.res_km} km</span></div>
       <svg viewBox="0 0 600 390" width="100%">${g}</svg><div class="tc">${tc}</div></div>`;}).join("");
 }
 
@@ -454,9 +458,9 @@ function initAnim(){
   if(!FR.loaded){ FR.frames.forEach(f=>{const im=new Image(); im.src="data/"+f.png;}); FR.loaded=true; }   // preload once
   const nowF=FR.info.findIndex(x=>x.end>now); fi=nowF>=0?nowF:0;
   const byDayIx={}; FR.info.forEach((x,i)=>(byDayIx[x.l.date] ||= []).push(i));
-  document.getElementById("tlnote").textContent=`timeline: colour = share of the map in sun${HOME?` · dark line = sun in ${HOME.name}`:""} · dimmed = past`;
+  document.getElementById("tlnote").textContent=`Zeitleiste: Farbe = Anteil der Karte mit Sonne${HOME?` · dunkle Linie = Sonne in ${HOME.name}`:""} · blass = vorbei`;
   document.getElementById("atl").innerHTML=Object.entries(byDayIx).map(([d,ix])=>
-    `<div class="dg"><div class="dl">${d===nowL.date?"Today":dayName(d)}</div><div class="cells">${ix.map(i=>{const x=FR.info[i], a=Math.min(1,x.area*1.5);
+    `<div class="dg"><div class="dl">${d===nowL.date?"Heute":dayName(d)}</div><div class="cells">${ix.map(i=>{const x=FR.info[i], a=Math.min(1,x.area*1.5);
       return `<div class="c${x.home>=0.25?" home":""}${x.end<=now?" past":""}" data-i="${i}" title="${dayName(d)} ${fmt(x.l.hour)}" style="background:${a>0.04?`rgba(244,180,0,${0.2+0.8*a})`:"var(--fog)"}"></div>`}).join("")}</div></div>`).join("");
   document.querySelectorAll("#atl .c").forEach(c=>c.onclick=()=>{stop();show(+c.dataset.i);});
   document.getElementById("aprev").onclick=()=>{stop();show(fi-1);};
@@ -473,12 +477,12 @@ function show(i){
   if(!FR||i<0||i>=FR.frames.length) return; fi=i;
   const k=matchMedia('(max-width:600px)').matches?1.6:1;   // phone: the 600-unit map is drawn ~350 px wide
   const f=FR.frames[i], x=FR.info[i], [x0,y0,x1,y1]=FR.bbox;
-  const sunTxt = HOME ? ` · ${esc(HOME.name)} ${x.home>=0.25?"☀︎ sun":"☁︎ no sun"}` : "";
-  document.getElementById("anow").innerHTML=`<b>${x.l.date===nowL.date?"Today":dayName(x.l.date)} ${shortDate(x.l.date)} · ${fmt(x.l.hour)}–${fmt(x.l.hour+1)}</b>${sunTxt}`;
+  const sunTxt = HOME ? ` · ${esc(HOME.name)} ${x.home>=0.25?"☀︎ Sonne":"☁︎ keine Sonne"}` : "";
+  document.getElementById("anow").innerHTML=`<b>${x.l.date===nowL.date?"Heute":dayName(x.l.date)} ${shortDate(x.l.date)} · ${fmt(x.l.hour)}–${fmt(x.l.hour+1)}</b>${sunTxt}`;
   document.getElementById("amap").innerHTML=`<defs><clipPath id="aclip"><path d="${PATH}"/></clipPath></defs><path d="${PATH}" fill="#dfe3e6"/>`+
     `<image href="data/${f.png}" x="${px(x0)}" y="${py(y1)}" width="${px(x1)-px(x0)}" height="${py(y0)-py(y1)}" preserveAspectRatio="none" clip-path="url(#aclip)"/>`+
     `<path d="${PATH}" fill="none" stroke="#7d868f" stroke-width="1.2"/>${homeDot(k, HOME&&HOME.name)}`+
-    `<text x="590" y="380" font-size="${10*k}" text-anchor="end" fill="#5c656e">${f.model} ${f.res_km} km · run ${f.run_utc}</text>`;
+    `<text x="590" y="380" font-size="${10*k}" text-anchor="end" fill="#5c656e">${f.model} ${f.res_km} km · Lauf ${f.run_utc}</text>`;
   document.querySelectorAll("#atl .c").forEach(c=>c.classList.toggle("on",+c.dataset.i===i));
   document.getElementById("ascrub").value=i;
 }
